@@ -31,9 +31,10 @@
 {{ text(degrees(s.inside), 20, 184, 84, 128, 600) }}
 <path fill="none" stroke="#000" stroke-width="4" stroke-linejoin="round" d="M170 128 c-9 12 -12 17 -12 23 a12 12 0 0 0 24 0 c0 -6 -3 -11 -12 -23 z"/>
 {{ text("--" if s.humidity is none else "%d%%" % s.humidity, 194, 158, 26, 60) }}
-{% set co2 = "--" if s.co2 is none else "%s%d ppm" % ("~" if s.co2.estimated else "", s.co2.ppm) %}
-{% set co2, co2_size = fit(co2, 20, 104, 500, 15) %}
-<text x="158" y="188" font-size="20">CO<tspan font-size="14" dy="4">2</tspan><tspan dy="-4" dx="5" font-size="{{ co2_size }}">{{ co2 }}</tspan></text>
+{% set estimated = s.co2 is not none and s.co2.estimated %}
+{% set co2 = "--" if s.co2 is none else "%d ppm" % s.co2.ppm %}
+{% set co2, co2_size = fit(co2, 20, 92 if estimated else 104, 500, 15) %}
+<text x="158" y="188" font-size="20">{{ "e" if estimated }}CO<tspan font-size="14" dy="4">2</tspan><tspan dy="-4" dx="5" font-size="{{ co2_size }}">{{ co2 }}</tspan></text>
 {{ text("Last 24 hours", 24, 228, 17, 200) }}
 {% if points %}
 <polyline fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="{% for x, y in points %}{{ "%.1f,%.1f " % (x, y) }}{% endfor %}"/>

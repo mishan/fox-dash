@@ -85,7 +85,7 @@ to = "05-03"
 title = "Welcome home!" # in place of the usual title
 ```
 
-A reading is a list: the first entity with a usable value wins. An estimated one is marked `~`. A tile shows a light, switch, fan, cover, binary sensor or input boolean. HA has a word of its own only for a clear night, so `sun.sun` decides whether a sunny or partly cloudy hour gets the moon. A weather station's precipitation type overrules the forecast about now: rain shows at once, and stops showing after 10 dry minutes. It can't rule out snow, which some stations don't sense. A mistake in the config stops the server at startup, with a message naming the key or the file.
+A reading is a list: the first entity with a usable value wins. An estimated CO2 is labeled eCO2. A tile shows a light, switch, fan, cover, binary sensor or input boolean. HA has a word of its own only for a clear night, so `sun.sun` decides whether a sunny or partly cloudy hour gets the moon. A weather station's precipitation type overrules the forecast about now: rain shows at once, and stops showing after 10 dry minutes. It can't rule out snow, which some stations don't sense. A mistake in the config stops the server at startup, with a message naming the key or the file.
 
 ## Art packs
 
