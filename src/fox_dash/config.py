@@ -68,6 +68,7 @@ class Room(_Section):
 
 class Outside(_Section):
     temperature: tuple[Entity, ...] = ()
+    precipitation: tuple[Entity, ...] = ()
     weather: Annotated[str, Field(pattern=r"^weather\.[a-z0-9_]+$")] | None = None
 
 
