@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="230 16 324 320">
+<style>.line { fill: none; stroke: #000; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }</style>
+<defs>
+  <!-- The panel has no gray: fur is a pixel-aligned checkerboard. -->
+  <pattern id="fur" width="2" height="2" patternUnits="userSpaceOnUse" shape-rendering="crispEdges">
+    <rect width="2" height="2" fill="#fff"/><rect width="1" height="1"/><rect x="1" y="1" width="1" height="1"/>
+  </pattern>
+  <g id="paw"><ellipse cy="4" rx="6" ry="5"/><circle cx="-7" cy="-3" r="2.6"/><circle cx="-2.6" cy="-7" r="2.6"/><circle cx="2.6" cy="-7" r="2.6"/><circle cx="7" cy="-3" r="2.6"/></g>
+<g id="flake"><path class="line" style="stroke-width:2" d="M0 -11 V11 M-9.5 -5.5 L9.5 5.5 M-9.5 5.5 L9.5 -5.5 M-3 -9 L0 -6 L3 -9 M-3 9 L0 6 L3 9 M-9.3 -1.8 L-5.2 -3 L-6.3 -7.2 M9.3 1.8 L5.2 3 L6.3 7.2 M-9.3 1.8 L-5.2 3 L-6.3 7.2 M9.3 -1.8 L5.2 -3 L6.3 -7.2"/></g></defs>
+<g><use href="#paw" transform="translate(262 42) rotate(20)"/><use href="#paw" transform="translate(292 28) rotate(35)"/><use href="#paw" transform="translate(324 40) rotate(20)"/></g>
+<use href="#flake" transform="translate(300 92) rotate(0) scale(1)"/><use href="#flake" transform="translate(268 130) rotate(0) scale(0.7)"/><use href="#flake" transform="translate(302 208) rotate(0) scale(0.8)"/><use href="#flake" transform="translate(528 92) rotate(0) scale(1)"/><use href="#flake" transform="translate(510 140) rotate(0) scale(0.7)"/><use href="#flake" transform="translate(538 190) rotate(0) scale(0.8)"/><use href="#flake" transform="translate(400 34) rotate(0) scale(0.8)"/><use href="#flake" transform="translate(496 50) rotate(0) scale(0.7)"/><use href="#flake" transform="translate(348 40) rotate(0) scale(0.6)"/>
+<g transform="translate(400 0)">
+  <path class="line" style="fill:url(#fur)" d="M40 330 C96 338 140 306 128 258 C122 234 104 222 96 204 C82 228 84 246 80 262 C74 284 58 292 40 296 z"/>
+  <path class="line" style="fill:#fff" d="M96 204 C82 228 84 240 82 254 C92 246 98 256 106 246 C112 254 118 248 126 252 C120 232 104 222 96 204 z"/>
+  <path class="line" style="fill:url(#fur)" d="M-40 214 C-62 250 -72 300 -60 334 L60 334 C72 300 62 250 40 214 z"/>
+  <path class="line" style="fill:#fff" d="M-24 222 C-34 262 -20 288 0 292 C20 288 34 262 24 222 z"/>
+  <path d="M-34 334 v-24 q14 -12 28 0 v24 z M34 334 v-24 q-14 -12 -28 0 v24 z"/>
+  <path class="line" style="fill:url(#fur)" d="M-70 152 C-84 118 -82 92 -74 76 C-52 82 -36 94 -28 106 Q0 98 28 106 C36 94 52 82 74 76 C82 92 84 118 70 152 C84 172 88 184 90 192 C60 200 40 226 0 226 C-40 226 -60 200 -90 192 C-88 184 -84 172 -70 152 z"/>
+  <path d="M-64 124 C-70 110 -69 98 -66 92 C-54 97 -46 104 -42 111 z M64 124 C70 110 69 98 66 92 C54 97 46 104 42 111 z"/>
+  <path style="fill:#fff" d="M-86 191 C-62 168 -30 168 -14 186 Q0 172 14 186 C30 168 62 168 86 191 C60 198 40 224 0 224 C-40 224 -60 198 -86 191 z"/>
+<path class="line" style="stroke-width:4" d="M-46 165 q12 -13 24 0 M22 165 q12 -13 24 0"/>
+  <ellipse cy="194" rx="10" ry="7"/>
+  <path class="line" style="stroke-width:3" d="M0 200 v5 M-12 205 q6 7 12 0 q6 7 12 0"/><path class="line" style="stroke-width:2.5;fill:#fff" d="M-6 208 h12 v6 a6 6 0 0 1 -12 0 z"/>
+</g>
+<g transform="translate(400 0)">
+  <path class="line" style="fill:#000" d="M-46 224 Q0 246 46 224 L48 240 Q0 264 -48 240 z M22 244 l22 -4 l8 44 l-22 4 z"/>
+  <path class="line" style="stroke:#fff;stroke-width:3" d="M-26 236 l-3 11 M-6 240 v11 M14 239 l2 11 M31 262 l16 -3 M33 273 l16 -3"/>
+</g>
+<path class="line" style="stroke-width:6" d="M326 126 C330 40 470 40 474 126"/><ellipse class="line" style="fill:#fff;stroke-width:4" cx="326" cy="136" rx="14" ry="20"/><ellipse class="line" style="fill:#fff;stroke-width:4" cx="474" cy="136" rx="14" ry="20"/><path class="line" style="stroke-width:2" d="M320 128 l6 5 l-6 5 l6 5 M480 128 l-6 5 l6 5 l-6 5"/><g transform="translate(280 0)">
+<ellipse class="line" style="fill:#fff;stroke-width:4" cx="0" cy="304" rx="34" ry="30"/><path class="line" style="stroke-width:4;fill:#fff" d="M-26 250 L-28 224 L-10 236 Q0 233 10 236 L28 224 L26 250 A27 25 0 1 1 -26 250 z"/><circle cx="-9" cy="253" r="3"/><circle cx="9" cy="253" r="3"/><ellipse cy="262" rx="4" ry="3"/><circle cy="296" r="3"/><circle cy="308" r="3"/><path class="line" style="stroke-width:2" d="M-5 268 q5 4 10 0"/><path class="line" style="stroke-width:3" d="M-32 296 L-44 282 M-40 287 l-6 2 M32 296 L42 284"/>
+</g>
+<path class="line" style="fill:#fff;stroke-width:3" d="M240 336 C252 322 272 322 288 328 C306 314 330 316 344 326 C366 316 392 318 408 327 C430 316 458 318 474 327 C496 314 524 318 546 336 z"/>
+</svg>

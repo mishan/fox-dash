@@ -2,9 +2,10 @@ import argparse
 import asyncio
 import logging
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from importlib.metadata import version
 from pathlib import Path
+from typing import get_args
 
 import aiohttp
 from aiohttp import web
@@ -16,20 +17,28 @@ from fox_dash.ha import HomeAssistant, HomeAssistantError, TokenRefusedError
 from fox_dash.panel import Panel
 from fox_dash.render import render
 from fox_dash.server import Server
+from fox_dash.snapshot import Snapshot, Weather
 from fox_dash.source import Source
 
 log = logging.getLogger(__name__)
 
 
-async def _draw(config_file: Path, day: date | None) -> bytes:
-    config, token = load(config_file)
-    art = Art(config_file.parent, config.art)
+def _pretend(snapshot: Snapshot, at: time, art: Art, args: argparse.Namespace) -> bytes:
+    snapshot = replace(
+        snapshot, today=args.date or snapshot.today, weather=args.weather or snapshot.weather
+    )
+    at = args.time or at
+    return render(snapshot, at, art.scene(snapshot, at))
+
+
+async def _draw(args: argparse.Namespace) -> bytes:
+    config, token = load(args.config)
+    art = Art(args.config.parent, config.art)
     async with aiohttp.ClientSession() as session:
         source = Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
         now = datetime.now(UTC)
         snapshot = await source.read(now)
-    snapshot = replace(snapshot, today=day or snapshot.today)
-    return render(snapshot, now.astimezone(source.zone).time(), art.scene(snapshot.today))
+    return _pretend(snapshot, now.astimezone(source.zone).time(), art, args)
 
 
 async def _serve(config_file: Path) -> None:
@@ -63,6 +72,8 @@ def main() -> None:
         command.add_argument(
             "--date", type=date.fromisoformat, help="draw it as on this day, such as 2026-10-31"
         )
+        command.add_argument("--time", type=time.fromisoformat, help="and at this hour, as 23:30")
+        command.add_argument("--weather", choices=get_args(Weather.__value__))
     args = parser.parse_args()
     if args.command == "serve":
         logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -75,12 +86,10 @@ def main() -> None:
         except KeyboardInterrupt:
             return
     if args.command == "demo":
-        snapshot = replace(demo.SNAPSHOT, today=args.date or demo.SNAPSHOT.today)
-        scene = Art(Path(), ArtConfig()).scene(snapshot.today)
-        picture = render(snapshot, demo.UPDATED, scene)
+        picture = _pretend(demo.SNAPSHOT, demo.UPDATED, Art(Path(), ArtConfig()), args)
     else:
         try:
-            picture = asyncio.run(_draw(args.config, args.date))
+            picture = asyncio.run(_draw(args))
         except (ConfigError, TokenRefusedError) as e:
             parser.exit(1, f"fox-dash: {e}\n")
         except HomeAssistantError as e:

@@ -31,6 +31,14 @@ battery_seconds = 900
 
 [art]
 pack = "fox"             # its scenes change with the seasons, the northern ones
+# hot = 85               # from this outside temperature, in Home Assistant's unit, a sunny day is hot
+
+# When each part of the day starts, for the scenes that follow it.
+[art.hours]
+morning = "06:00"
+day = "09:00"
+bedtime = "21:00"
+asleep = "23:00"
 
 # Your own scene, for a day the pack doesn't know. docs/DESIGN.md says how to draw one.
 # [[art.scene]]
@@ -38,6 +46,7 @@ pack = "fox"             # its scenes change with the seasons, the northern ones
 # from = "05-03"
 # to = "05-03"
 # title = "Welcome home!"
+# all_day = false        # let the hour and the weather change it, as they do a season's
 
 # Up to five, with names of about 12 letters. Icons: lamp, string, fan, blinds, window,
 # computer, plug.

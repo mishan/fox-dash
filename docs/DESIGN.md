@@ -11,7 +11,7 @@ A home server that reads Home Assistant (HA), draws a room dashboard with a fox 
 | Panel | 800x480, black and white | other sizes, gray, color |
 | Kits | one per server | several |
 | Layout | one room: readings, weather, five tiles | a layout editor |
-| Art | packs with a scene per season or holiday | downloading packs |
+| Art | packs with a scene per season, holiday, part of the day or kind of weather | downloading packs |
 | Control | none, status only | buttons, as a later step |
 
 Two things are meant to be extended without touching the code: the **config file** (which entities, names, icons) and **art packs** (a folder of drawings). Everything else is ordinary code behind small interfaces.
@@ -70,6 +70,13 @@ battery_seconds = 900
 
 [art]
 pack = "fox"              # one that comes with it, or your own folder beside the config
+hot = 85                  # optional, in HA's unit
+
+[art.hours]               # when each part of the day starts
+morning = "06:00"
+day = "09:00"
+bedtime = "21:00"
+asleep = "23:00"
 
 [[art.scene]]             # your own, over the pack's
 file = "art/welcome.svg"
@@ -94,8 +101,17 @@ to = "12-20"
 file = "halloween.svg"
 from = "10-24"
 to = "10-31"
+all_day = true
+[[mood]]
+file = "asleep.svg"
+when = ["asleep"]
+[[mood]]
+file = "rain.svg"
+when = ["rain"]
 ```
 
+- A mood is shown instead of the day's scene when any word in its `when` fits: a part of the day (`morning`, `day`, `bedtime`, `asleep`), the weather icon now (`sun`, `moon`, `partly`, `partly-night`, `cloud`, `rain`, `snow`, `storm`, `fog`, `wind`, `unknown`), or `hot`, which is sun at or above the config's `hot`. The pack's first one that fits wins.
+- A scene with `all_day` keeps moods away: the pack's holidays have it, and the config's own scenes do unless they say `all_day = false`.
 - When several match, the shortest range wins, so a holiday beats its season. It is an error at startup when that leaves two equally short ones.
 - The config can add scenes, for a day only one home keeps. They win over the pack's, however short those are.
 - The default is for days without a scene, and for when HA hasn't answered and the date isn't known.
@@ -125,7 +141,7 @@ The firmware has no lower limit, so the config refuses less than 15 seconds. The
 | Temperatures | the reading is 0.7 degrees or more from the one shown, then to the nearest degree |
 | Humidity | it is 2 points or more from the one shown |
 | CO2 | it is 40 ppm or more from the one shown, then to the nearest 50 |
-| Tiles, weather, date | at once |
+| Tiles, weather, date, scene | at once |
 | 24-hour line, high and low | each half hour, and with the inside temperature |
 | Forecast | on its 10-minute read, if it is different |
 | Kit's battery | in quarters |
@@ -187,7 +203,7 @@ aiohttp (web server and HA client), pydantic (config), Jinja2 (template), resvg 
 | A picture name never comes back | random sequences of changes, restarts and wakes, including one between the kit's two requests |
 | Same snapshot, no redraw | random sequences; the checked run must also contain redraws |
 | The token never leaks | searched for in every response and log line, after checking HA received it, with refused and timed-out requests included |
-| Every date has exactly one scene | all 366 days, for each pack; every scene must win at least one |
+| Every moment has exactly one scene, and every scene its moment | days across the year, every hour, weather and hot or not, for each pack |
 | Every scene is drawable | each has black and white inside its box; one that tries to draw past it changes nothing there |
 
 Then the real firmware, in TRMNL's simulator: first setup, a new picture, an unchanged one, and a changed interval. Last, the kit itself: voltage plugged and unplugged, resets on redraws (the simulator cannot show those), and how the panel looks.
