@@ -8,10 +8,13 @@ license-files = ["LICENSE"]
 authors = [{ name = "Misha Nasledov" }]
 requires-python = ">=3.13"
 dependencies = [
+    "aiohttp>=3.14.5",
     "fonttools>=4.69.1",
     "jinja2>=3.1.6",
     "pillow>=13.0.0",
+    "pydantic>=2.14.4",
     "resvg-py>=0.6.0",
+    "tzdata>=2026.6",
 ]
 
 [project.scripts]
@@ -41,6 +44,8 @@ ignore_missing_imports = true
 [tool.pytest]
 strict = true
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
 
 [dependency-groups]
@@ -48,5 +53,7 @@ dev = [
     "hypothesis>=6.179.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
 ]

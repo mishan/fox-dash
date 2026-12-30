@@ -1,0 +1,30 @@
+# Copy this to config.toml and change it. A mistake stops the server, which says where.
+
+title = "Fox Den"
+
+[home_assistant]
+url = "http://homeassistant.local:8123"
+token_file = "secrets/token"   # a long-lived token, from a separate user who isn't an admin
+
+# Each reading takes a list, and shows the first entity that has a value.
+[room]
+temperature = ["sensor.room_temperature"]
+humidity = ["sensor.room_humidity"]
+# An estimated reading, such as eCO2, is marked with ~.
+co2 = ["sensor.room_co2", { entity = "sensor.room_eco2", estimated = true }]
+
+[outside]
+temperature = ["sensor.garden_temperature"]   # without one, the weather's own
+weather = "weather.home"
+
+# Up to five, with names of about 12 letters. Icons: lamp, string, fan, blinds, window,
+# computer, plug.
+[[tile]]
+entity = "light.room"
+name = "Main lights"
+icon = "lamp"
+
+[[tile]]
+entity = "binary_sensor.room_window"
+name = "Window"
+icon = "window"

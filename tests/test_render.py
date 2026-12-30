@@ -138,6 +138,19 @@ def test_device_that_is_not_answering_looks_neither_on_nor_off() -> None:
     assert len({on, off, unknown}) == 3
 
 
+def test_old_picture_says_so() -> None:
+    fresh, stale = (
+        Image.open(io.BytesIO(render(demo.SNAPSHOT, demo.UPDATED, NO_SCENE, stale=stale)))
+        for stale in (False, True)
+    )
+    area = changed_area(fresh, stale)
+    assert area is not None
+    assert 486 <= area[0] < area[2] <= 734
+    assert 38 <= area[1] < area[3] <= 61
+    white = stale.crop(area).convert("L").histogram()[255]
+    assert white < (area[2] - area[0]) * (area[3] - area[1]) / 2
+
+
 def test_steady_room_draws_a_nearly_level_line() -> None:
     line = [y for _, y in chart_points((70.0, 70.1, 70.0, 70.1))]
     assert 0 < max(line) - min(line) < 3

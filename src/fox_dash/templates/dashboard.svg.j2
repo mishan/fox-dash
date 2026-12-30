@@ -11,11 +11,16 @@
 
 {{ text(s.title, 24, 48, 40, 224, 600, smallest=24) }}
 {{ text("{:%A, %B} {}".format(s.today, s.today.day), 776, 32, 24, 300, anchor="end") }}
-{% set clock = "Updated {}:{:%M %p}".format(updated.hour % 12 or 12, updated) %}
-{% if s.battery_quarters is none %}
-{{ text(clock, 776, 55, 17, 200, anchor="end") }}
+{% set clock = "{} {}:{:%M %p}".format("No updates since" if stale else "Updated", updated.hour % 12 or 12, updated) %}
+{% set right = 776 if s.battery_quarters is none else 734 %}
+{% if stale %}
+{% set width = text_width(clock, 17) + 16 %}
+<rect x="{{ right - width }}" y="38" width="{{ width }}" height="23" rx="6"/>
+<g fill="#fff">{{ text(clock, right - 8, 55, 17, 240, anchor="end") }}</g>
 {% else %}
-{{ text(clock, 734, 55, 17, 200, anchor="end") }}
+{{ text(clock, right, 55, 17, 200, anchor="end") }}
+{% endif %}
+{% if s.battery_quarters is not none %}
 <rect x="744" y="42" width="27" height="14" rx="3" fill="none" stroke="#000" stroke-width="2"/><rect x="772" y="46" width="4" height="6"/>
 <rect x="747" y="45" width="{{ 21 * s.battery_quarters / 4 }}" height="8"/>
 {% endif %}
