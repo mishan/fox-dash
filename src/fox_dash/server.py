@@ -49,20 +49,26 @@ class Server:
         wait, reason, problem = POLL_SECONDS, "", ""
         try:
             snapshot = await self._source.read(now)
-            self._panel.answered(snapshot, now.astimezone(self._source.zone))
         except TokenRefusedError as e:
             wait, reason = REFUSED_SECONDS, str(e)
-            problem = reason
+            file = self._config.home_assistant.token_file
+            problem = f"{e}: put a new one in {file}, and start the server again"
         except HomeAssistantError as e:
             reason = "Waiting for Home Assistant"
             problem = f"Home Assistant isn't answering: {e}"
-        if reason:
-            if reason != self._reason:
-                log.warning("%s", problem)
-            self._panel.unanswered(reason, now.astimezone(self._source.zone))
-        elif self._reason:
+        if reason and reason != self._reason:
+            log.warning("%s", problem)
+        elif self._reason and not reason:
             log.info("Home Assistant is answering again")
         self._reason = reason
+        local = now.astimezone(self._source.zone)
+        try:
+            if reason:
+                self._panel.unanswered(reason, local)
+            else:
+                self._panel.answered(snapshot, local)
+        except Exception:
+            log.exception("couldn't draw the picture")
         return wait
 
     async def _keep_reading(self, _app: web.Application) -> AsyncIterator[None]:
@@ -72,11 +78,7 @@ class Server:
         async def loop(wait: float) -> None:
             while True:
                 await asyncio.sleep(wait)
-                try:
-                    wait = await self.read(datetime.now(UTC))
-                except Exception:
-                    log.exception("couldn't draw the picture")
-                    wait = POLL_SECONDS
+                wait = await self.read(datetime.now(UTC))
 
         task = asyncio.create_task(loop(wait))
         yield
@@ -85,13 +87,16 @@ class Server:
             await task
 
     def _is_the_kit(self, request: web.Request) -> bool:
-        mac = self._config.kit.mac
-        return mac is not None and request.headers.get("ID", "").upper() == mac
+        mac = request.headers.get("ID", "").upper()
+        if self._config.kit.mac is not None and mac == self._config.kit.mac:
+            return True
+        log.warning("a kit that isn't kit.mac in the config called: %r", mac[:17])
+        return False
 
     def _check(self, request: web.Request) -> None:
-        token = request.headers.get("Access-Token", "")
         if not self._is_the_kit(request):
             raise web.HTTPForbidden
+        token = request.headers.get("Access-Token", "")
         if not hmac.compare_digest(token.encode(), self._key.encode()):
             log.warning(
                 "the kit has an old key: hold its button for 15 seconds, and set it up again"
@@ -101,7 +106,6 @@ class Server:
     async def _setup(self, request: web.Request) -> web.Response:
         if not self._is_the_kit(request):
             mac = request.headers.get("ID", "")[:17]
-            log.warning("a kit that isn't kit.mac in the config asked to be set up: %r", mac)
             return web.json_response(
                 {"status": 404, "message": f'Put mac = "{mac}" under [kit] in the config'}
             )
@@ -144,14 +148,17 @@ class Server:
 
     async def _image(self, request: web.Request) -> web.Response:
         self._check(request)
-        picture = self._panel.picture(request.match_info["name"])
-        return web.Response(body=picture, content_type="image/png")
+        # Whatever its name: the picture may have changed since the kit was told, and a 404 would
+        # put an error on the panel.
+        return web.Response(body=self._panel.picture, content_type="image/png")
 
     async def _log(self, request: web.Request) -> web.Response:
         self._check(request)
+        # The kit writes after an error, which it may have shown over the picture.
+        self._seconds_sent = None
         try:
             body: Any = json.loads(await request.read())
-        except ValueError:
+        except (ValueError, RecursionError):
             raise web.HTTPBadRequest from None
         lines = body.get("logs") if isinstance(body, dict) else None
         for line in (lines if isinstance(lines, list) else [])[:LOG_LINES]:

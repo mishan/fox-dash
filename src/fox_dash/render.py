@@ -94,10 +94,10 @@ def render(
     scene_svg: str,
     *,
     stale: bool = False,
-    notice: str = "No devices set up yet",
+    notice: str | None = None,
 ) -> bytes:
     """`stale` marks a picture too old to trust, still showing when it was last updated.
-    The notice goes where the tiles would, when there are none."""
+    A notice says why there is nothing to show yet, in place of the date and the tiles."""
     svg = _templates.get_template("dashboard.svg.j2").render(
         s=snapshot,
         updated=updated,

@@ -30,10 +30,10 @@ async def _draw(config_file: Path) -> bytes:
 
 async def _serve(config_file: Path) -> None:
     config, token = load(config_file)
-    key = kit_key(config_file.parent / config.server.kit_key_file)
+    key = kit_key(config_file.parent / "secrets" / "kit-key")
     async with aiohttp.ClientSession() as session:
         source = Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
-        server = Server(config, key, source, Panel(config.title, lambda: scene("plain")))
+        server = Server(config, key, source, Panel(config.title, lambda _: scene("plain")))
         runner = web.AppRunner(server.app(), access_log=None)
         await runner.setup()
         try:

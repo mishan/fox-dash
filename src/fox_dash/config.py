@@ -78,7 +78,6 @@ class TileConfig(_Section):
 
 class ServerConfig(_Section):
     port: Annotated[int, Field(ge=1, le=65535)] = 8080
-    kit_key_file: Path = Path("secrets/kit-key")
 
 
 def _mac(value: Any) -> Any:
@@ -95,8 +94,6 @@ class Kit(_Section):
     # The firmware has no lower limit of its own.
     plugged_seconds: Annotated[int, Field(ge=15, le=86400)] = 30
     battery_seconds: Annotated[int, Field(ge=15, le=86400)] = 900
-    plugged_above_volts: float = 4.15
-    battery_below_volts: float = 4.0
 
 
 class Config(_Section):

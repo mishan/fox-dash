@@ -3,7 +3,6 @@ import logging
 import sys
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -65,13 +64,18 @@ async def setup(
     key = kit_key(config_file.with_name("kit-key"))
     async with aiohttp.ClientSession() as session:
         source = Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
-        panel = Panel(config.title, lambda: scene("plain"))
+        panel = Panel(config.title, lambda _: scene("plain"))
         server = Server(config, key, source, panel)
         async with TestClient(TestServer(server.app())) as client:
             yield Setup(server, panel, client, key)
-    logged = [r.getMessage() for when in ("setup", "call") for r in caplog.get_records(when)]
+    logged = "".join(
+        caplog.handler.format(record)
+        for when in ("setup", "call")
+        for record in caplog.get_records(when)
+    )
     assert logged
-    assert not [line for line in logged if TOKEN in line or key in line]
+    assert TOKEN not in logged
+    assert key not in logged
 
 
 async def test_kit_is_set_up_and_given_the_picture(setup: Setup) -> None:
@@ -96,12 +100,17 @@ async def test_kit_is_set_up_and_given_the_picture(setup: Setup) -> None:
 )
 @pytest.mark.parametrize("path", ["/api/display", "/image/any", "/api/log"])
 async def test_anyone_else_is_told_nothing(
-    setup: Setup, path: str, headers: dict[str, str]
+    setup: Setup, caplog: pytest.LogCaptureFixture, path: str, headers: dict[str, str]
 ) -> None:
     method = "POST" if path == "/api/log" else "GET"
     async with setup.client.request(method, path, headers=setup.headers() | headers) as response:
         assert response.status in (401, 403)
         assert setup.panel.name not in await response.text()
+    if "ID" in headers:
+        assert any(
+            "isn't kit.mac" in r.getMessage() and r.levelno == logging.WARNING
+            for r in caplog.records
+        )
 
 
 async def test_unknown_kit_gets_its_address_back_but_no_key(setup: Setup) -> None:
@@ -129,28 +138,84 @@ async def test_picture_is_renamed_only_when_something_covered_it(setup: Setup) -
         names.add(name)
 
 
-async def test_picture_that_is_gone_is_replaced_by_the_current_one(setup: Setup) -> None:
-    assert await setup.image("fox-dash-panel-gone") == await setup.image(setup.panel.name)
+async def test_any_name_gets_the_current_picture(setup: Setup) -> None:
+    assert await setup.image("fox-dash-panel-gone") == setup.panel.picture
+
+
+async def test_battery_is_on_the_picture(setup: Setup) -> None:
+    before = setup.panel.picture
+    await setup.display(Battery_Voltage="3.80")
+    await asyncio.sleep(0.3)
+    assert setup.panel.picture != before
+
+
+async def test_error_the_kit_reports_gets_the_picture_drawn_again(setup: Setup) -> None:
+    await setup.display()
+    await asyncio.sleep(0.3)
+    name = (await setup.display())["filename"]
+    async with setup.client.post("/api/log", data=b"{}", headers=setup.headers()):
+        pass
+    answer = await setup.display()
+    assert answer["filename"] != name
+    assert answer["maximum_compatibility"] is True
 
 
 async def test_room_change_reaches_the_kit(setup: Setup, fake_ha: FakeHomeAssistant) -> None:
-    before = await setup.display()
-    fake_ha.states["light.lamp"] = {"state": "off"}
+    before = await setup.image((await setup.display())["filename"])
+    fake_ha.states["cover.blinds"] = {"state": "closed"}
     await asyncio.sleep(0.3)
-    after = await setup.display()
-    assert await setup.image(after["filename"]) != await setup.image(before["filename"])
+    assert await setup.image((await setup.display())["filename"]) != before
+
+
+async def refuse(request: web.Request) -> web.Response:
+    return web.Response(status=401)
+
+
+async def break_down(request: web.Request) -> web.Response:
+    return web.Response(status=500)
+
+
+@pytest.fixture
+def broken_at_start(request: pytest.FixtureRequest, fake_ha: FakeHomeAssistant) -> None:
+    fake_ha.broken["config"] = request.param
+
+
+@pytest.mark.parametrize("broken_at_start", [break_down], indirect=True)
+@pytest.mark.usefixtures("broken_at_start")
+async def test_starts_without_home_assistant_and_shows_the_room_once_it_answers(
+    fake_ha: FakeHomeAssistant, setup: Setup
+) -> None:
+    waiting = await setup.image((await setup.display())["filename"])
+    assert waiting.startswith(b"\x89PNG")
+    fake_ha.broken.clear()
+    await asyncio.sleep(0.3)
+    assert fake_ha.count("state") > 0
+    assert await setup.image((await setup.display())["filename"]) != waiting
+
+
+@pytest.mark.parametrize("broken_at_start", [refuse], indirect=True)
+@pytest.mark.usefixtures("broken_at_start")
+async def test_refused_token_is_not_tried_again_soon(
+    fake_ha: FakeHomeAssistant, setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await asyncio.sleep(0.3)
+    assert len(fake_ha.requests) == 1
+    assert setup.panel.picture.startswith(b"\x89PNG")
+
+    def fail(*args: Any, **kwargs: Any) -> bytes:
+        raise RuntimeError("can't draw")
+
+    monkeypatch.setattr(panel_module, "render", fail)
+    assert await setup.server.read(NOW) == 15 * 60
 
 
 async def test_refused_token_is_left_alone_for_a_while(
     setup: Setup, fake_ha: FakeHomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    async def refuse(request: web.Request) -> web.Response:
-        return web.Response(status=401)
-
     fake_ha.broken["config"] = refuse
     assert await setup.server.read(NOW) == 15 * 60
     await setup.server.read(NOW)
-    assert caplog.text.count("Home Assistant refused the token") == 1
+    assert caplog.text.count("Home Assistant refused the token: put a new one in token") == 1
     fake_ha.broken.clear()
     assert await setup.server.read(NOW) < 1
     assert "answering again" in caplog.text
@@ -182,6 +247,7 @@ async def test_keeps_going_after_a_picture_that_cannot_be_drawn(
         (b"[1]", 204, ""),
         (b"{", 400, ""),
         (b"\xff", 400, ""),
+        (b"[" * 60_000, 400, ""),
         (b'{"logs": ["' + b"x" * 100_000 + b'"]}', 413, ""),
     ],
 )
@@ -223,13 +289,3 @@ def test_kit_key_is_private_kept_and_never_quietly_replaced(tmp_path: Path) -> N
     with pytest.raises(ConfigError, match="is damaged"):
         kit_key(file)
     assert file.read_text() == ""
-
-
-async def test_waiting_for_home_assistant_then_showing_the_room(config_file: Path) -> None:
-    panel = Panel("Fox Den", lambda: scene("plain"))
-    panel.unanswered("Waiting for Home Assistant", NOW)
-    waiting = panel.name
-    panel.unanswered("Waiting for Home Assistant", NOW + timedelta(minutes=5))
-    assert panel.name == waiting
-    panel.unanswered("Home Assistant refused the token", NOW + timedelta(minutes=6))
-    assert panel.picture(panel.name) != panel.picture(waiting)

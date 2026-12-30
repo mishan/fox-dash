@@ -45,7 +45,7 @@ class Home:
     async def start(self) -> None:
         ha: dict[str, Any] = {"url": "http://ha.example", "token_file": "token"}
         config = Config.model_validate({"title": "", "home_assistant": ha, "kit": self.kit})
-        self.panel = Panel("", lambda: scene("plain"))
+        self.panel = Panel("", lambda _: scene("plain"))
         self.server = Server(config, "k" * 32, self.room, self.panel)
         app = self.server.app()
 
@@ -74,7 +74,7 @@ class Home:
         return response
 
     async def is_shown_on(self, kit: Kit) -> bool:
-        picture = Image.open(io.BytesIO(self.panel.picture(self.panel.name)))
+        picture = Image.open(io.BytesIO(self.panel.picture))
         return ImageChops.logical_xor(picture, await kit.screen()).getbbox() is None
 
 

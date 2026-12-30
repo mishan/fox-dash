@@ -1,5 +1,6 @@
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from hypothesis import example, given, settings
@@ -9,6 +10,7 @@ from fox_dash import demo
 from fox_dash.cadence import Cadence, quarters
 from fox_dash.config import Kit
 from fox_dash.panel import Panel
+from fox_dash.snapshot import Snapshot
 from tests.conftest import NOW
 
 NO_SCENE = '<svg xmlns="http://www.w3.org/2000/svg"/>'
@@ -27,7 +29,7 @@ steps = st.lists(
 @example([("no answer", 60), ("no answer", 1), ("same", 1)])
 @given(steps)
 def test_new_picture_exactly_when_there_is_something_new(steps: list[tuple[str, int]]) -> None:
-    panel = Panel("", lambda: NO_SCENE)
+    panel = Panel("", lambda _: NO_SCENE)
     now, room = NOW, demo.SNAPSHOT
     panel.answered(room, now)
     drawn = answered = now
@@ -35,10 +37,10 @@ def test_new_picture_exactly_when_there_is_something_new(steps: list[tuple[str, 
     names = [panel.name]
     for act, minutes in steps:
         now += timedelta(minutes=minutes)
-        before, picture = panel.name, panel.picture(panel.name)
+        before, picture = panel.name, panel.picture
         if act == "covered":
             panel.rename()
-            assert panel.picture(panel.name) == picture
+            assert panel.picture == picture
             expected = True
         elif act == "battery":
             panel.battery_quarters = ((panel.battery_quarters or 0) + 1) % 5
@@ -96,3 +98,24 @@ def test_battery_level_does_not_flicker() -> None:
     shown = None
     levels = [shown := quarters(shown, v) for v in (4.2, 3.99, 4.01, 3.97, 3.99, 3.3)]
     assert levels == [4, 4, 4, 3, 3, 0]
+
+
+def test_ages_are_right_when_the_clocks_change() -> None:
+    pacific = ZoneInfo("America/Los_Angeles")
+    before = datetime(2026, 3, 8, 9, 59, 50, tzinfo=UTC)  # 1:59:50 AM, then 3 AM
+    panel = Panel("", lambda _: NO_SCENE)
+    panel.answered(demo.SNAPSHOT, before.astimezone(pacific))
+    name = panel.name
+    panel.unanswered("", (before + timedelta(seconds=20)).astimezone(pacific))
+    panel.answered(demo.SNAPSHOT, (before + timedelta(seconds=30)).astimezone(pacific))
+    assert panel.name == name
+    panel.unanswered("", (before + timedelta(minutes=61)).astimezone(pacific))
+    assert panel.name != name
+
+
+def test_waiting_picture_gives_way_to_an_empty_room() -> None:
+    panel = Panel("", lambda _: NO_SCENE)
+    panel.unanswered("Waiting for Home Assistant", NOW)
+    waiting = panel.picture
+    panel.answered(Snapshot("", NOW.date()), NOW)
+    assert panel.picture != waiting

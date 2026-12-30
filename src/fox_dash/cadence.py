@@ -4,6 +4,8 @@ from collections import deque
 
 from fox_dash.config import Kit
 
+PLUGGED_ABOVE_VOLTS = 4.15
+BATTERY_BELOW_VOLTS = 4.0
 TREND_VOLTS = 0.03  # more than the reading wobbles by
 QUARTERS = (3.6, 3.75, 3.85, 4.0)
 QUARTERS_GAP = 0.02
@@ -42,7 +44,7 @@ class Cadence:
                 self._plugged = True
             elif change <= -TREND_VOLTS:
                 self._plugged = False
-            elif volts >= self._kit.plugged_above_volts:
+            elif volts >= PLUGGED_ABOVE_VOLTS:
                 self._plugged = True
-            elif volts <= self._kit.battery_below_volts:
+            elif volts <= BATTERY_BELOW_VOLTS:
                 self._plugged = False

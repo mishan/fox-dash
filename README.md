@@ -19,7 +19,7 @@ It only reads: [the design](docs/DESIGN.md#security) lists every request it can 
 ## Giving it to the kit
 
 1. `uv run fox-dash serve config.toml`, on a machine that is always on. It makes a key for the kit in `secrets/kit-key`; keep that file.
-2. Turn the kit on, join the Wi-Fi network it makes, and open its settings. Choose your own Wi-Fi, and under the custom server enter `http://` and that machine's address and port, such as `http://192.0.2.10:8080`.
+2. If the kit has been used before, hold its button for 15 seconds, so that it starts afresh. Turn it on, join the Wi-Fi network it makes, and open its settings. Choose your own Wi-Fi, and under the custom server enter `http://` and that machine's address and port, such as `http://192.0.2.10:8080`.
 3. The kit's screen shows a line with its MAC address. Put that line under `[kit]` in the config, start the server again and press the kit's button.
 
 Only use it on a home network you trust: the kit and the server talk without encryption.
