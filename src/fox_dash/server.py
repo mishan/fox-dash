@@ -38,8 +38,9 @@ class Server:
     def app(self) -> web.Application:
         app = web.Application(client_max_size=LOG_LIMIT)
         app.router.add_get("/api/setup", self._setup)
+        app.router.add_get("/api/setup/", self._setup)  # firmware 1.5
         app.router.add_get("/api/display", self._display)
-        app.router.add_get("/image/{name}", self._image)
+        app.router.add_get("/image/{proof}/{name}", self._image)
         app.router.add_post("/api/log", self._log)
         app.cleanup_ctx.append(self._keep_reading)
         return app
@@ -109,6 +110,7 @@ class Server:
             return web.json_response(
                 {"status": 404, "message": f'Put mac = "{mac}" under [kit] in the config'}
             )
+        log.info("gave the kit (firmware %r) its key", request.headers.get("FW-Version", "")[:20])
         return web.json_response(
             {
                 "status": 200,
@@ -119,12 +121,12 @@ class Server:
         )
 
     async def _display(self, request: web.Request) -> web.Response:
-        if self._is_the_kit(request) and not self._has_the_key(request):
+        has_another = request.headers.get("Access-Token") and not self._has_the_key(request)
+        if self._is_the_kit(request) and has_another:
             # It asks for a key only when it has none, and a reset makes it forget.
             log.warning(
-                "the kit (firmware %r) has %s: telling it to reset, so set it up again",
+                "the kit (firmware %r) has another key: telling it to reset, so set it up again",
                 request.headers.get("FW-Version", "")[:20],
-                "another key" if request.headers.get("Access-Token") else "no key",
             )
             return web.json_response({"status": 0, "reset_firmware": True})
         self._check(request)
@@ -133,8 +135,9 @@ class Server:
         self._cadence.note(volts, usb)
         if volts is not None:
             self._panel.battery_quarters = quarters(self._panel.battery_quarters, volts)
-        # A button press, a restart or an error has drawn over the picture.
-        covered = request.headers.get("Update-Source") != "timer" or request.headers.get(
+        # A button press, a restart or an error has drawn over the picture. Firmware 1.5 doesn't say
+        # why it woke, but forgets the picture's name when it has drawn over it.
+        covered = request.headers.get("Update-Source", "timer") != "timer" or request.headers.get(
             "Refresh-Rate"
         ) != str(self._seconds_sent)
         if covered:
@@ -144,7 +147,7 @@ class Server:
         return web.json_response(
             {
                 "status": 0,
-                "image_url": f"{request.scheme}://{request.host}/image/{name}",
+                "image_url": f"{request.scheme}://{request.host}/image/{self._proof(name)}/{name}",
                 "filename": name,
                 "refresh_rate": self._seconds_sent,
                 # A full refresh: a light one would leave what covered the picture showing through.
@@ -154,8 +157,14 @@ class Server:
             }
         )
 
+    def _proof(self, name: str) -> str:
+        """Shows that the address came from us: firmware 1.5 asks for the picture without its key."""
+        return hmac.new(self._key.encode(), name.encode(), "sha256").hexdigest()[:32]
+
     async def _image(self, request: web.Request) -> web.Response:
-        self._check(request)
+        proof = self._proof(request.match_info["name"])
+        if not hmac.compare_digest(request.match_info["proof"].encode(), proof.encode()):
+            raise web.HTTPForbidden
         # Whatever its name: the picture may have changed since the kit was told, and a 404 would
         # put an error on the panel.
         return web.Response(body=self._panel.picture, content_type="image/png")

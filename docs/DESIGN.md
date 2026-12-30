@@ -145,7 +145,7 @@ The kit is told its MAC address on its own screen, so the config can leave it ou
 | `GET /api/display` | `status: 0`, `image_url`, `filename`, `refresh_rate` as a number | `status: 500` wipes the kit's Wi-Fi and key; a missing `refresh_rate` becomes 0 |
 | the picture | `Content-Type: image/png` | any other type is silently not drawn |
 
-- `image_url` is built from the request's `Host` header. The kit sends its key with the picture request only when that address matches the one typed into its portal.
+- `image_url` is built from the request's `Host` header. It holds a proof made from the name and the kit's key, as firmware 1.5, which kits have shipped with, asks for the picture without its key.
 - The picture can change, or the server restart, between the two requests. Whatever name the right kit asks for, it gets the current picture, as a 404 would put an error on the panel.
 
 ## State
