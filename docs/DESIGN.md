@@ -7,6 +7,7 @@ A home server that reads Home Assistant (HA), draws a room dashboard with a fox 
 | | Version 1 | Not planned until someone needs it |
 |---|---|---|
 | Data | Home Assistant | other sources |
+| Text | Latin letters; others, and emoji, are left out | more fonts |
 | Panel | 800x480, black and white | other sizes, gray, color |
 | Kits | one per server | several |
 | Layout | one room: readings, weather, five tiles | a layout editor |
@@ -25,7 +26,7 @@ flowchart LR
   K -.->|battery voltage| C[cadence] -.->|seconds to sleep| W
 ```
 
-- **Source** turns HA states into a **snapshot**: plain values already rounded for display. Nothing after it knows about HA.
+- **Source** turns HA states into a **snapshot**: plain values already rounded for display. Nothing after it knows about HA. The title comes from the config, and the kit's battery is added by the web server.
 - **Renderer** fills an SVG template from the snapshot and a scene, draws it with resvg and thresholds it to a 1-bit PNG.
 - **Web server** answers `/api/setup`, `/api/display`, `/api/log` and the picture itself.
 - **Cadence** decides how long the kit sleeps.
@@ -80,7 +81,7 @@ to = "10-31"
 
 - When several match, the shortest range wins, so a holiday beats its season. Two equally short ranges that overlap are an error at startup.
 - Ranges may cross New Year. The date is local, in HA's time zone.
-- A scene draws in a fixed box between the inside and outside columns, in pure black and white. It uses a pixel checkerboard for fur, as the panel has no gray.
+- A scene draws in a fixed box, 324x320 at (230, 16), between the inside and outside columns, in pure black and white. Its root is an `<svg>` with `viewBox="230 16 324 320"`. Anything past the box is cut off, and its styles and ids stay its own. One that isn't well-formed is an error at startup. It uses a pixel checkerboard for fur, as the panel has no gray.
 - Scenes are trusted files installed by the owner. The server never fetches them.
 
 ## Cadence
@@ -131,7 +132,8 @@ In memory: the last few pictures by name, the values shown, the power guess and 
 
 | Failure | What the panel shows |
 |---|---|
-| One entity missing or unavailable | `--` in its place |
+| One entity missing or unavailable | `--` in its place, or a dashed tile for a device |
+| No devices in the config | a line saying so, where the tiles go |
 | HA unreachable | the last picture, with its old time |
 | HA refuses the token | the same; the server logs it once and waits 15 minutes between tries, so HA does not ban it |
 | HA unreachable since startup | a "waking up" picture |
@@ -147,7 +149,7 @@ In memory: the last few pictures by name, the values shown, the power guess and 
 
 ## Libraries
 
-aiohttp (web server and HA client), pydantic (config), Jinja2 (template), resvg (drawing), Pillow (1-bit PNG). Built here: the snapshot, scene choice, cadence and TRMNL protocol answers.
+aiohttp (web server and HA client), pydantic (config), Jinja2 (template), resvg (drawing), Pillow (measuring text, 1-bit PNG), fontTools (which characters the font has). Built here: the snapshot, scene choice, cadence and TRMNL protocol answers.
 
 ## Tests
 

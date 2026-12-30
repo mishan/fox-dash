@@ -7,6 +7,12 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Misha Nasledov" }]
 requires-python = ">=3.13"
+dependencies = [
+    "fonttools>=4.69.1",
+    "jinja2>=3.1.6",
+    "pillow>=13.0.0",
+    "resvg-py>=0.6.0",
+]
 
 [project.scripts]
 fox-dash = "fox_dash.cli:main"
@@ -28,6 +34,10 @@ extend-select = ["B", "I", "PT", "RUF", "S", "SIM", "UP"]
 strict = true
 files = ["src", "tests"]
 
+[[tool.mypy.overrides]]
+module = "fontTools.*"
+ignore_missing_imports = true
+
 [tool.pytest]
 strict = true
 testpaths = ["tests"]
@@ -35,6 +45,7 @@ filterwarnings = ["error"]
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.179.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
