@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import pytest
@@ -44,6 +45,17 @@ EXPECTED = Snapshot(
 
 @pytest.fixture
 async def source(config_file: Path) -> AsyncIterator[Source]:
+    config, token = load(config_file)
+    async with aiohttp.ClientSession() as session:
+        yield Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
+
+
+@pytest.fixture
+async def station(config_file: Path) -> AsyncIterator[Source]:
+    text = config_file.read_text()
+    config_file.write_text(
+        text.replace("[outside]", '[outside]\nprecipitation = ["sensor.falling"]')
+    )
     config, token = load(config_file)
     async with aiohttp.ClientSession() as session:
         yield Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
@@ -291,6 +303,43 @@ def test_tile_state(
     assert tile(config, {"state": state, "attributes": attributes}) == Tile("A", text, "plug", on)
 
 
+@pytest.mark.parametrize("read_at", [2, 12, 20])
+@pytest.mark.parametrize(
+    ("condition", "by_day", "by_night"),
+    [
+        ("partlycloudy", "partly", "partly-night"),
+        ("sunny", "sun", "moon"),
+        ("rainy", "rain", "rain"),
+    ],
+)
+async def test_weather_has_the_moon_at_night(
+    source: Source,
+    fake_ha: FakeHomeAssistant,
+    read_at: int,
+    condition: str,
+    by_day: str,
+    by_night: str,
+) -> None:
+    now = datetime(2026, 12, 29, read_at, 5, tzinfo=ZoneInfo("America/Los_Angeles"))
+
+    def following(hour: int) -> str:
+        time = now.replace(hour=hour, minute=30)
+        return (time if time > now else time + timedelta(days=1)).astimezone(UTC).isoformat()
+
+    sun = {"next_rising": following(7), "next_setting": following(17)}
+    fake_ha.states["sun.sun"] = {"state": "junk", "attributes": sun}
+    fake_ha.states["weather.home"] = {"state": condition}
+    for i, row in enumerate(fake_ha.forecast["service_response"]["weather.home"]["forecast"]):
+        row["condition"] = condition
+        row["datetime"] = (now.replace(minute=0) + timedelta(hours=i)).isoformat()
+    snapshot = await source.read(now)
+    light = {"8 AM": by_day, "Noon": by_day, "4 PM": by_day}
+    assert snapshot.weather == (by_day if read_at == 12 else by_night)
+    assert len(snapshot.forecast) == 3
+    for hour in snapshot.forecast:
+        assert hour.weather == light.get(hour.label, by_night)
+
+
 @pytest.mark.parametrize(
     ("now", "ahead", "text"),
     [
@@ -306,6 +355,53 @@ def test_weather_words(now: str, ahead: list[str], text: str) -> None:
     times = [start.replace(minute=0) + timedelta(hours=i + 1) for i in range(len(ahead))]
     hours = [Hour(time, condition, None) for time, condition in zip(times, ahead, strict=True)]
     assert weather_text(now, hours, start) == text
+
+
+@pytest.mark.parametrize(
+    ("forecast", "station_says", "weather", "text"),
+    [
+        ("partlycloudy", "rain", "rain", "Rain"),
+        ("partlycloudy", "rain_hail", "snow", "Hail"),
+        ("unavailable", "rain", "rain", "Rain"),
+        ("rainy", "rain", "rain", "Rain until 10 AM"),
+        ("lightning-rainy", "rain", "storm", "Storms until 10 AM"),
+        ("pouring", "none", "cloud", "Rain at 8 AM"),
+        ("snowy", "none", "snow", "Snow until 10 AM"),
+        ("unavailable", "none", "unknown", ""),
+        ("cloudy", "unavailable", "cloud", "Rain at 8 AM"),
+        ("cloudy", None, "cloud", "Rain at 8 AM"),
+    ],
+)
+async def test_weather_station_knows_what_is_falling(
+    station: Source,
+    fake_ha: FakeHomeAssistant,
+    forecast: str,
+    station_says: str | None,
+    weather: str,
+    text: str,
+) -> None:
+    for row in fake_ha.forecast["service_response"]["weather.home"]["forecast"][3:]:
+        row["condition"] = "cloudy"
+    fake_ha.states["weather.home"] = {"state": forecast}
+    fake_ha.states["sensor.falling"] = {"state": station_says}
+    snapshot = await station.read(NOW)
+    assert (snapshot.weather, snapshot.weather_text) == (weather, text)
+
+
+async def test_drizzle_does_not_come_and_go(station: Source, fake_ha: FakeHomeAssistant) -> None:
+    fake_ha.states["weather.home"] = {"state": "cloudy"}
+    shown = []
+    for minutes, falling in (
+        (0, "none"),
+        (1, "rain"),
+        (5, "none"),
+        (9, "rain"),
+        (18, "none"),
+        (19, "none"),
+    ):
+        fake_ha.states["sensor.falling"] = {"state": falling}
+        shown.append((await station.read(NOW + timedelta(minutes=minutes))).weather)
+    assert shown == ["cloud", "rain", "rain", "rain", "rain", "cloud"]
 
 
 junk = st.recursive(

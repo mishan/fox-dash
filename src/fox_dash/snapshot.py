@@ -5,7 +5,17 @@ from datetime import date
 from typing import Literal
 
 type Weather = Literal[
-    "sun", "moon", "partly", "cloud", "rain", "snow", "storm", "fog", "wind", "unknown"
+    "sun",
+    "moon",
+    "partly",
+    "partly-night",
+    "cloud",
+    "rain",
+    "snow",
+    "storm",
+    "fog",
+    "wind",
+    "unknown",
 ]
 type TileIcon = Literal["lamp", "string", "fan", "blinds", "window", "computer", "plug"]
 

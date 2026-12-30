@@ -33,6 +33,7 @@ CONDITIONS: dict[str, tuple[Weather, str]] = {
     "lightning": ("storm", "Storms"),
     "lightning-rainy": ("storm", "Storms"),
     "partlycloudy": ("partly", "Partly cloudy"),
+    "partlycloudy-night": ("partly-night", "Partly cloudy"),
     "pouring": ("rain", "Rain"),
     "rainy": ("rain", "Rain"),
     "snowy": ("snow", "Snow"),
@@ -41,6 +42,12 @@ CONDITIONS: dict[str, tuple[Weather, str]] = {
     "windy": ("wind", "Windy"),
     "windy-variant": ("wind", "Windy"),
 }
+# Home Assistant has a word of its own only for a clear night.
+AT_NIGHT = {"partlycloudy": "partlycloudy-night", "sunny": "clear-night"}
+SUN = "sun.sun"
+# What a weather station says is falling. "none" doesn't rule out snow, which some can't sense.
+FALLING = {"rain": "rainy", "hail": "hail", "rain_hail": "hail"}
+STOPPED_AFTER = timedelta(minutes=10)  # so that a drizzle doesn't come and go
 WET = {"Hail", "Rain", "Sleet", "Snow", "Storms"}
 OPENINGS = ("door", "garage_door", "opening", "window")
 
@@ -126,6 +133,16 @@ def forecast_hours(answer: Any, entity: str, zone: tzinfo) -> tuple[Hour, ...]:
     return tuple(sorted(hours, key=lambda hour: hour.time))
 
 
+def with_station(forecast: str | None, falling: str) -> str | None:
+    """The forecast's condition for now, put right by what a weather station says is falling."""
+    words = CONDITIONS[forecast][1] if forecast else ""
+    if falling == "none":
+        return "cloudy" if words == "Rain" else forecast
+    if falling == "rain" and words in WET:
+        return forecast
+    return FALLING[falling]
+
+
 def clock(time: datetime) -> str:
     if time.minute:
         return f"{time.hour % 12 or 12}:{time:%M %p}"
@@ -145,12 +162,30 @@ def weather_text(condition: str, hours: Iterable[Hour], now: datetime) -> str:
     return f"{CONDITIONS[wet.condition][1]} at {clock(wet.time)}" if wet else words
 
 
-def upcoming(hours: Iterable[Hour], now: datetime) -> tuple[Forecast, ...]:
+def is_night(time: datetime, sun: Any) -> bool:
+    """By the next sunrise and sunset, which are close enough to any other day's."""
+    rising = _time(_get(sun, "attributes", "next_rising"), UTC)
+    setting = _time(_get(sun, "attributes", "next_setting"), UTC)
+    if not rising or not setting:
+        return False
+    day = timedelta(days=1)
+    return (time - rising) % day >= (setting - rising) % day
+
+
+def as_seen(condition: str, time: datetime, sun: Any) -> str:
+    return AT_NIGHT.get(condition, condition) if is_night(time, sun) else condition
+
+
+def upcoming(hours: Iterable[Hour], now: datetime, sun: Any) -> tuple[Forecast, ...]:
     later = dropwhile(lambda h: h.time < now + timedelta(hours=1), hours)
     by_hour = groupby(later, key=lambda h: (h.time.date(), h.time.hour))
     picked = [next(rows) for (_, hour), rows in by_hour if hour % FORECAST_EVERY_HOURS == 0]
     return tuple(
-        Forecast(clock(h.time), CONDITIONS[h.condition][0], settle(None, h.temperature, 0))
+        Forecast(
+            clock(h.time),
+            CONDITIONS[as_seen(h.condition, h.time, sun)][0],
+            settle(None, h.temperature, 0),
+        )
         for h in picked[:3]
     )
 
@@ -213,6 +248,7 @@ class Source:
         self._history = SlowRead[tuple[float, ...]]("history", (), keep=timedelta(hours=1))
         self._hours = SlowRead[tuple[Hour, ...]]("forecast", (), keep=timedelta(days=1))
         self._missing: set[str] = set()
+        self._fell = ("", datetime.min.replace(tzinfo=UTC))  # what last fell, and when
 
     async def read(self, now: datetime) -> Snapshot:
         """The room as it is now. Raises HomeAssistantError if that can't be found out."""
@@ -225,11 +261,12 @@ class Source:
             *room.humidity,
             *(source.entity for source in room.co2),
             *outside.temperature,
-            *([outside.weather] if outside.weather else []),
+            *outside.precipitation,
+            *([outside.weather, SUN] if outside.weather else []),
             *(tile.entity for tile in self._config.tiles),
         }
         states = dict(zip(wanted, await self._states(wanted), strict=True))
-        self._report_missing({entity for entity, state in states.items() if state is None})
+        self._report_missing({entity for entity, state in states.items() if state is None} - {SUN})
 
         def value(entity: str, low: float, high: float) -> float | None:
             return number(_get(states[entity], "state"), low, high)
@@ -253,7 +290,16 @@ class Source:
             step=50,
         )
         weather = states[outside.weather] if outside.weather else None
+        sun = states.get(SUN)
         now_condition = condition(_get(weather, "state"))
+        hours = self._hours.value
+        falling = self._falling([_get(states[e], "state") for e in outside.precipitation], now)
+        if falling:
+            expected, now_condition = now_condition, with_station(now_condition, falling)
+            if falling != "none" and now_condition != expected:
+                hours = ()  # a forecast that missed the rain can't say when it ends
+        if now_condition:
+            now_condition = as_seen(now_condition, now, sun)
         outdoors = first(outside.temperature, -99, 199)
         if outdoors is None:
             outdoors = temperature(_get(weather, "attributes", "temperature"))
@@ -266,13 +312,19 @@ class Source:
             history=self._history.value if inside is None else (*self._history.value, inside),
             outside=settle(shown.outside, outdoors, gap=0.7),
             weather=CONDITIONS[now_condition][0] if now_condition else "unknown",
-            weather_text=weather_text(now_condition, self._hours.value, now)
-            if now_condition
-            else "",
-            forecast=upcoming(self._hours.value, now),
+            weather_text=weather_text(now_condition, hours, now) if now_condition else "",
+            forecast=upcoming(self._hours.value, now, sun),
             tiles=tuple(tile(t, states[t.entity]) for t in self._config.tiles),
         )
         return self._shown
+
+    def _falling(self, answers: Iterable[Any], now: datetime) -> str | None:
+        """A key of FALLING or "none", from the first station that knows."""
+        falling = next((a for a in answers if a == "none" or a in list(FALLING)), None)
+        if falling in FALLING:
+            self._fell = falling, now
+        what, when = self._fell
+        return what if falling == "none" and now - when < STOPPED_AFTER else falling
 
     async def _time_zone(self) -> tzinfo:
         name = await self._ha.time_zone()
