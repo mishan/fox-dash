@@ -10,7 +10,7 @@ token_file = "secrets/token"   # a long-lived token, from a separate user who is
 [room]
 temperature = ["sensor.room_temperature"]
 humidity = ["sensor.room_humidity"]
-# An estimated reading, such as eCO2, is marked with ~.
+# An estimated reading, one guessed from other gases, is shown as eCO2.
 co2 = ["sensor.room_co2", { entity = "sensor.room_eco2", estimated = true }]
 
 [outside]
