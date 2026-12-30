@@ -98,9 +98,7 @@ class Server:
             raise web.HTTPForbidden
         token = request.headers.get("Access-Token", "")
         if not hmac.compare_digest(token.encode(), self._key.encode()):
-            log.warning(
-                "the kit has an old key: hold its button for 15 seconds, and set it up again"
-            )
+            log.warning("the kit has an old key: hold KEY1 for 15 seconds, and set it up again")
             raise web.HTTPUnauthorized
 
     async def _setup(self, request: web.Request) -> web.Response:
