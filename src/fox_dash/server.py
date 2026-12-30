@@ -96,10 +96,12 @@ class Server:
     def _check(self, request: web.Request) -> None:
         if not self._is_the_kit(request):
             raise web.HTTPForbidden
-        token = request.headers.get("Access-Token", "")
-        if not hmac.compare_digest(token.encode(), self._key.encode()):
-            log.warning("the kit has an old key: hold KEY1 for 15 seconds, and set it up again")
+        if not self._has_the_key(request):
             raise web.HTTPUnauthorized
+
+    def _has_the_key(self, request: web.Request) -> bool:
+        token = request.headers.get("Access-Token", "")
+        return hmac.compare_digest(token.encode(), self._key.encode())
 
     async def _setup(self, request: web.Request) -> web.Response:
         if not self._is_the_kit(request):
@@ -117,6 +119,14 @@ class Server:
         )
 
     async def _display(self, request: web.Request) -> web.Response:
+        if self._is_the_kit(request) and not self._has_the_key(request):
+            # It asks for a key only when it has none, and a reset makes it forget.
+            log.warning(
+                "the kit (firmware %r) has %s: telling it to reset, so set it up again",
+                request.headers.get("FW-Version", "")[:20],
+                "another key" if request.headers.get("Access-Token") else "no key",
+            )
+            return web.json_response({"status": 0, "reset_firmware": True})
         self._check(request)
         volts = number(request.headers.get("Battery-Voltage"), 2.5, 5)
         usb = {"true": True, "false": False}.get(request.headers.get("USB-Connected", ""))

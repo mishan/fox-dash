@@ -165,7 +165,7 @@ In memory: the current picture and its name, the values shown, the power guess a
 | The kit isn't the one in the config | an error from the firmware; a new kit shows what to configure. The log says so |
 | Drawing fails | the last picture, and an error in the log |
 | Server down | the last picture for about an hour, then the firmware's error screen; pressing the button shows the error at once. The kit retries every 5 minutes |
-| Kit has an old key | as server down, until the kit is reset. The log says so |
+| Kit has an old key | the server tells it to reset, so it forgets that and its Wi-Fi, and has to be set up again. The log says so |
 
 ## Security
 
