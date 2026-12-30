@@ -1,0 +1,32 @@
+# The seasons are the northern ones.
+default = "plain.svg"
+
+[[scene]]
+file = "spring.svg"
+from = "03-20"
+to = "06-20"
+
+[[scene]]
+file = "summer.svg"
+from = "06-21"
+to = "09-21"
+
+[[scene]]
+file = "autumn.svg"
+from = "09-22"
+to = "12-20"
+
+[[scene]]
+file = "winter.svg"
+from = "12-21"
+to = "03-19"
+
+[[scene]]
+file = "halloween.svg"
+from = "10-24"
+to = "10-31"
+
+[[scene]]
+file = "holidays.svg"
+from = "12-12"
+to = "12-26"

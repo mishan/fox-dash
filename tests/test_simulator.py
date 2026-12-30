@@ -12,9 +12,9 @@ from PIL import Image, ImageChops
 
 from fox_dash import demo
 from fox_dash import server as server_module
-from fox_dash.config import Config
+from fox_dash.art import Art
+from fox_dash.config import ArtConfig, Config
 from fox_dash.panel import Panel
-from fox_dash.render import scene
 from fox_dash.server import Server
 from fox_dash.snapshot import Snapshot
 from fox_dash.source import Source
@@ -45,7 +45,7 @@ class Home:
     async def start(self) -> None:
         ha: dict[str, Any] = {"url": "http://ha.example", "token_file": "token"}
         config = Config.model_validate({"title": "", "home_assistant": ha, "kit": self.kit})
-        self.panel = Panel("", lambda _: scene("plain"))
+        self.panel = Panel("", Art(Path(), ArtConfig()).scene)
         self.server = Server(config, "k" * 32, self.room, self.panel)
         app = self.server.app()
 

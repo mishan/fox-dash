@@ -1,7 +1,8 @@
 import argparse
 import asyncio
 import logging
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -9,31 +10,35 @@ import aiohttp
 from aiohttp import web
 
 from fox_dash import demo
-from fox_dash.config import ConfigError, kit_key, load
+from fox_dash.art import Art
+from fox_dash.config import ArtConfig, ConfigError, kit_key, load
 from fox_dash.ha import HomeAssistant, HomeAssistantError, TokenRefusedError
 from fox_dash.panel import Panel
-from fox_dash.render import render, scene
+from fox_dash.render import render
 from fox_dash.server import Server
 from fox_dash.source import Source
 
 log = logging.getLogger(__name__)
 
 
-async def _draw(config_file: Path) -> bytes:
+async def _draw(config_file: Path, day: date | None) -> bytes:
     config, token = load(config_file)
+    art = Art(config_file.parent, config.art)
     async with aiohttp.ClientSession() as session:
         source = Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
         now = datetime.now(UTC)
         snapshot = await source.read(now)
-    return render(snapshot, now.astimezone(source.zone).time(), scene("plain"))
+    snapshot = replace(snapshot, today=day or snapshot.today)
+    return render(snapshot, now.astimezone(source.zone).time(), art.scene(snapshot.today))
 
 
 async def _serve(config_file: Path) -> None:
     config, token = load(config_file)
+    art = Art(config_file.parent, config.art)
     key = kit_key(config_file.parent / "secrets" / "kit-key")
     async with aiohttp.ClientSession() as session:
         source = Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
-        server = Server(config, key, source, Panel(config.title, lambda _: scene("plain")))
+        server = Server(config, key, source, Panel(config.title, art.scene))
         runner = web.AppRunner(server.app(), access_log=None)
         await runner.setup()
         try:
@@ -55,6 +60,9 @@ def main() -> None:
     serve.add_argument("config", type=Path, help="see config.example.toml")
     for command in (made_up, draw):
         command.add_argument("file", type=Path, help="the PNG to write")
+        command.add_argument(
+            "--date", type=date.fromisoformat, help="draw it as on this day, such as 2026-10-31"
+        )
     args = parser.parse_args()
     if args.command == "serve":
         logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -67,10 +75,12 @@ def main() -> None:
         except KeyboardInterrupt:
             return
     if args.command == "demo":
-        picture = render(demo.SNAPSHOT, demo.UPDATED, scene("plain"))
+        snapshot = replace(demo.SNAPSHOT, today=args.date or demo.SNAPSHOT.today)
+        scene = Art(Path(), ArtConfig()).scene(snapshot.today)
+        picture = render(snapshot, demo.UPDATED, scene)
     else:
         try:
-            picture = asyncio.run(_draw(args.config))
+            picture = asyncio.run(_draw(args.config, args.date))
         except (ConfigError, TokenRefusedError) as e:
             parser.exit(1, f"fox-dash: {e}\n")
         except HomeAssistantError as e:

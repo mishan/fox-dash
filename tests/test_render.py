@@ -10,16 +10,19 @@ from hypothesis import strategies as st
 from PIL import Image, ImageChops
 
 from fox_dash import demo
-from fox_dash.render import chart_points, render, scene
+from fox_dash.art import BUNDLED, Art, Scene
+from fox_dash.config import ArtConfig
+from fox_dash.render import chart_points, render
 from fox_dash.snapshot import Co2, Forecast, Snapshot, Tile, TileIcon, Weather
 
 SCENE_BOX = (230, 16, 554, 336)
 GROUND_LINE = 334
-NO_SCENE = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+NO_SCENE = Scene('<svg xmlns="http://www.w3.org/2000/svg"/>')
+ART = Art(Path(), ArtConfig())
 
 
-def draw(snapshot: Snapshot = demo.SNAPSHOT, scene_svg: str = NO_SCENE) -> Image.Image:
-    return Image.open(io.BytesIO(render(snapshot, demo.UPDATED, scene_svg)))
+def draw(snapshot: Snapshot = demo.SNAPSHOT, scene: Scene = NO_SCENE) -> Image.Image:
+    return Image.open(io.BytesIO(render(snapshot, demo.UPDATED, scene)))
 
 
 def changed_area(a: Image.Image, b: Image.Image) -> tuple[int, int, int, int] | None:
@@ -28,7 +31,7 @@ def changed_area(a: Image.Image, b: Image.Image) -> tuple[int, int, int, int] | 
 
 def test_readme_shows_what_the_demo_draws() -> None:
     committed = Image.open(Path("docs/dashboard.png"))
-    assert changed_area(committed, draw(scene_svg=scene("plain"))) is None
+    assert changed_area(committed, draw(scene=ART.scene(demo.SNAPSHOT.today))) is None
 
 
 def test_picture_is_what_the_panel_takes() -> None:
@@ -74,19 +77,29 @@ def test_every_icon_is_its_own_drawing() -> None:
 
 
 def test_scene_changes_nothing_outside_its_box() -> None:
-    flood = """<?xml version="1.0"?>
+    flood = Scene("""<?xml version="1.0"?>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="230 16 324 320">
         <style>text { fill: #fff } path { stroke-width: 9 }</style>
         <defs><path id="cloud" d="M0 0 h9"/></defs>
-        <rect x="-999" y="-999" width="9999" height="9999"/></svg>"""
-    assert changed_area(draw(), draw(scene_svg=flood)) == (*SCENE_BOX[:3], GROUND_LINE)
+        <rect x="-999" y="-999" width="9999" height="9999"/></svg>""")
+    assert changed_area(draw(), draw(scene=flood)) == (*SCENE_BOX[:3], GROUND_LINE)
 
 
-@pytest.mark.parametrize("name", ["plain"])
+@pytest.mark.parametrize("name", sorted(file.stem for file in (BUNDLED / "fox").glob("*.svg")))
 def test_scene_is_drawn_in_black_and_white(name: str) -> None:
-    before, after = draw().crop(SCENE_BOX), draw(scene_svg=scene(name)).crop(SCENE_BOX)
+    before, after = (
+        draw().crop(SCENE_BOX),
+        draw(scene=Scene((BUNDLED / "fox" / f"{name}.svg").read_text())).crop(SCENE_BOX),
+    )
     assert changed_area(before, after) is not None
     assert after.convert("L").getextrema() == (0, 255)
+
+
+def test_title_of_a_scene_stands_in_for_the_usual_one() -> None:
+    ours = draw(replace(demo.SNAPSHOT, title="Party"))
+    theirs = draw(scene=replace(NO_SCENE, title="Party"))
+    assert changed_area(draw(), theirs) is not None
+    assert changed_area(ours, theirs) is None
 
 
 def with_text(field: str, text: str) -> Snapshot:
@@ -114,6 +127,13 @@ def test_long_text_stays_in_its_space(field: str, left: int, right: int, text: s
     area = changed_area(draw(with_text(field, "")), draw(with_text(field, text)))
     assert area is not None
     assert left <= area[0] < area[2] <= right
+
+
+def test_long_title_of_a_scene_stays_off_the_fox_and_the_date() -> None:
+    long = replace(NO_SCENE, title="W" * 60)
+    area = changed_area(draw(replace(demo.SNAPSHOT, title="")), draw(scene=long))
+    assert area is not None
+    assert 24 <= area[0] < area[2] <= 350
 
 
 def test_large_co2_reading_stays_off_the_fox() -> None:

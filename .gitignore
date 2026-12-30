@@ -5,6 +5,7 @@ __pycache__/
 .ruff_cache/
 dist/
 .env*
-# Your own settings, token and kit key
+# Your own settings, drawings, token and kit key
+/art/
 /config.toml
 /secrets/

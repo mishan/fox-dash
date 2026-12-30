@@ -36,7 +36,7 @@ make format     # fix formatting and simple lint
 uv run fox-dash demo picture.png
 ```
 
-A test compares `docs/dashboard.png` with what the demo draws, so after changing the drawing, run `uv run fox-dash demo docs/dashboard.png` and look at it.
+A test compares `docs/dashboard.png` with what the demo draws, so after changing the drawing, run `uv run fox-dash demo docs/dashboard.png` and look at it. `--date 2026-10-31` draws that day's fox, and works with `draw` too.
 
 ## License
 

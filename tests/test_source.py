@@ -15,12 +15,13 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from fox_dash import ha
+from fox_dash.art import Scene
 from fox_dash.config import Config, TileConfig, load
 from fox_dash.ha import HomeAssistant, HomeAssistantError, TokenRefusedError
 from fox_dash.render import render
 from fox_dash.snapshot import Co2, Forecast, Snapshot, Tile
 from fox_dash.source import CONDITIONS, Hour, Source, settle, tile, weather_text
-from tests.conftest import ALLOWED, NOW, TOKEN, FakeHomeAssistant
+from tests.conftest import ALLOWED, NOW, TOKEN, FakeHomeAssistant, add_black_scene, has_black_scene
 
 EXPECTED = Snapshot(
     title="Fox Den",
@@ -225,17 +226,22 @@ async def test_missing_entity_is_reported_once(
 
 
 async def test_command_draws_the_room(config_file: Path, fake_ha: FakeHomeAssistant) -> None:
-    async def draw(picture: Path) -> tuple[int | None, str]:
+    async def draw(picture: Path, day: str = "2026-05-02") -> tuple[int | None, str]:
         command = Path(sys.executable).with_name("fox-dash")
         process = await asyncio.create_subprocess_exec(
-            command, "draw", config_file, picture, stdout=-1, stderr=asyncio.subprocess.STDOUT
+            *(command, "draw", "--date", day, config_file, picture),
+            stdout=-1,
+            stderr=asyncio.subprocess.STDOUT,
         )
         output, _ = await process.communicate()
         return process.returncode, output.decode()
 
+    add_black_scene(config_file, "05-03", "05-03")
     picture = config_file.with_name("picture.png")
     assert await draw(picture) == (0, "")
-    assert picture.read_bytes().startswith(b"\x89PNG")
+    assert not has_black_scene(picture.read_bytes())
+    assert await draw(picture, "2026-05-03") == (0, "")
+    assert has_black_scene(picture.read_bytes())
 
     nowhere = config_file.with_name("nowhere") / "picture.png"
     assert await draw(nowhere) == (
@@ -385,4 +391,4 @@ def test_junk_never_stops_the_picture(states: Any, history: Any, forecast: Any) 
     )
     snapshot = asyncio.run(Source(config, Answers(states, history, forecast)).read(NOW))
     json.dumps([snapshot.history, snapshot.inside], allow_nan=False)
-    assert render(snapshot, NOW.time(), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    assert render(snapshot, NOW.time(), Scene('<svg xmlns="http://www.w3.org/2000/svg"/>'))

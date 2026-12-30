@@ -1,3 +1,4 @@
+import io
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -7,6 +8,7 @@ from typing import Any
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from PIL import Image
 
 TOKEN = "made-up-token-5f1c"  # noqa: S105
 NOW = datetime(2026, 12, 29, 15, 45, tzinfo=UTC)  # 7:45 AM in the fake's time zone
@@ -136,3 +138,16 @@ def config_file(fake_ha: FakeHomeAssistant, tmp_path: Path) -> Path:
     file = tmp_path / "config.toml"
     file.write_text(CONFIG.format(url=fake_ha.server.make_url("")))
     return file
+
+
+def add_black_scene(config_file: Path, first: str, last: str) -> None:
+    config_file.with_name("black.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="999" height="999"/></svg>'
+    )
+    scene = f'\n[[art.scene]]\nfile = "black.svg"\nfrom = "{first}"\nto = "{last}"\n'
+    config_file.write_text(config_file.read_text() + scene)
+
+
+def has_black_scene(picture: bytes) -> bool:
+    box = Image.open(io.BytesIO(picture)).convert("L").crop((240, 70, 540, 300))
+    return box.getextrema() == (0, 0)

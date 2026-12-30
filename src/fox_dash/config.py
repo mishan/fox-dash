@@ -1,6 +1,7 @@
 import re
 import secrets
 import tomllib
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -96,6 +97,38 @@ class Kit(_Section):
     battery_seconds: Annotated[int, Field(ge=15, le=86400)] = 900
 
 
+def day_of_year(day: date) -> int:
+    """From 0, and the same every year: 29 February always has its place."""
+    return day.replace(year=2000).timetuple().tm_yday - 1
+
+
+def _month_and_day(value: Any) -> Any:
+    try:
+        return day_of_year(date.fromisoformat(f"2000-{value}"))
+    except ValueError:
+        raise ValueError("should be a month and a day, like 12-31") from None
+
+
+MonthAndDay = Annotated[int, BeforeValidator(_month_and_day)]
+
+
+class SceneConfig(_Section):
+    file: Path
+    first: Annotated[MonthAndDay, Field(alias="from")]
+    last: Annotated[MonthAndDay, Field(alias="to")]
+    title: str | None = None
+
+
+class Pack(_Section):
+    default: Path
+    scenes: Annotated[tuple[SceneConfig, ...], Field(alias="scene")] = ()
+
+
+class ArtConfig(_Section):
+    pack: str = "fox"
+    scenes: Annotated[tuple[SceneConfig, ...], Field(alias="scene")] = ()
+
+
 class Config(_Section):
     title: str
     home_assistant: HomeAssistantConfig
@@ -103,14 +136,13 @@ class Config(_Section):
     outside: Outside = Outside()
     server: ServerConfig = ServerConfig()
     kit: Kit = Kit()
+    art: ArtConfig = ArtConfig()
     tiles: Annotated[tuple[TileConfig, ...], Field(alias="tile", max_length=5)] = ()
 
 
-def load(path: Path) -> tuple[Config, SecretStr]:
-    """The config, and the token from the file it names, relative to the config."""
+def read_toml[M: BaseModel](path: Path, model: type[M]) -> M:
     try:
-        config = Config.model_validate(tomllib.loads(path.read_text()))
-        token = (path.parent / config.home_assistant.token_file).read_text().strip()
+        return model.model_validate(tomllib.loads(path.read_text()))
     except OSError as e:
         raise ConfigError(f"can't read {e.filename}: {e.strerror}") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
@@ -120,6 +152,17 @@ def load(path: Path) -> tuple[Config, SecretStr]:
             f"{'.'.join(map(str, x['loc']))}: {ADVICE.get(x['type'], x['msg'])}" for x in e.errors()
         ]
         raise ConfigError("\n".join([f"{path} has mistakes:", *lines])) from None
+
+
+def load(path: Path) -> tuple[Config, SecretStr]:
+    """The config, and the token from the file it names, relative to the config."""
+    config = read_toml(path, Config)
+    try:
+        token = (path.parent / config.home_assistant.token_file).read_text().strip()
+    except OSError as e:
+        raise ConfigError(f"can't read {e.filename}: {e.strerror}") from None
+    except UnicodeDecodeError:
+        token = ""
     if not token or not token.isascii() or not token.isprintable():
         raise ConfigError(f"{config.home_assistant.token_file} doesn't hold a token")
     return config, SecretStr(token)

@@ -68,30 +68,41 @@ plugged_seconds = 30      # 15 or more
 battery_seconds = 900
 
 [art]
-pack = "fox"
+pack = "fox"              # one that comes with it, or your own folder beside the config
+
+[[art.scene]]             # your own, over the pack's
+file = "art/welcome.svg"
+from = "05-03"
+to = "05-03"
+title = "Welcome home!" # in place of the usual title
 ```
 
-A reading is a list: the first entity with a usable value wins. An estimated one is marked `~`. A tile shows a light, switch, fan, cover, binary sensor or input boolean. A mistake in the config stops the server at startup, with a message naming the key.
+A reading is a list: the first entity with a usable value wins. An estimated one is marked `~`. A tile shows a light, switch, fan, cover, binary sensor or input boolean. A mistake in the config stops the server at startup, with a message naming the key or the file.
 
 ## Art packs
 
 A pack is a folder: one SVG per scene, and a `pack.toml` saying when each is shown.
 
 ```toml
-default = "plain"
+default = "plain.svg"
 [[scene]]
-name = "autumn"
+file = "autumn.svg"
 from = "09-22"
 to = "12-20"
 [[scene]]
-name = "halloween"
+file = "halloween.svg"
 from = "10-24"
 to = "10-31"
 ```
 
-- When several match, the shortest range wins, so a holiday beats its season. Two equally short ranges that overlap are an error at startup.
+- When several match, the shortest range wins, so a holiday beats its season. It is an error at startup when that leaves two equally short ones.
+- The config can add scenes, for a day only one home keeps. They win over the pack's, however short those are.
+- The default is for days without a scene, and for when HA hasn't answered and the date isn't known.
+- A scene may bring a title, for a pack or the config. It may be longer than the usual one, so such a scene leaves the top left of its box clear, to x 350 and y 60. The fox's own drawings have paw prints there.
 - Ranges may cross New Year. The date is local, in HA's time zone.
 - A scene draws in a fixed box, 324x320 at (230, 16), between the inside and outside columns, in pure black and white. Its root is an `<svg>` with `viewBox="230 16 324 320"`. Anything past the box is cut off, and its styles and ids stay its own. One that isn't well-formed is an error at startup. It uses a pixel checkerboard for fur, as the panel has no gray.
+- Text in a scene needs `font-family="Fredoka"`, the only font there is, and pictures must be embedded. Anything else is left out without a word.
+- A scene's file is found beside the `pack.toml` or config that names it. One for 29 February shows only in leap years.
 - Scenes are trusted files installed by the owner. The server never fetches them.
 
 ## Cadence
@@ -176,7 +187,7 @@ aiohttp (web server and HA client), pydantic (config), Jinja2 (template), resvg 
 | Same snapshot, no redraw | random sequences; the checked run must also contain redraws |
 | The token never leaks | searched for in every response and log line, after checking HA received it, with refused and timed-out requests included |
 | Every date has exactly one scene | all 366 days, for each pack; every scene must win at least one |
-| Every scene is drawable | each has black and white inside its box, and leaves the outside as it is without a scene |
+| Every scene is drawable | each has black and white inside its box; one that tries to draw past it changes nothing there |
 
 Then the real firmware, in TRMNL's simulator: first setup, a new picture, an unchanged one, and a changed interval. Last, the kit itself: voltage plugged and unplugged, resets on redraws (the simulator cannot show those), and how the panel looks.
 

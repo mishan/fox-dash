@@ -27,6 +27,16 @@ power = "auto"           # or "plugged" or "battery", as auto is only a guess
 plugged_seconds = 30     # how often the kit asks for a picture; 15 or more
 battery_seconds = 900
 
+[art]
+pack = "fox"             # its scenes change with the seasons, the northern ones
+
+# Your own scene, for a day the pack doesn't know. docs/DESIGN.md says how to draw one.
+# [[art.scene]]
+# file = "art/welcome.svg"
+# from = "05-03"
+# to = "05-03"
+# title = "Welcome home!"
+
 # Up to five, with names of about 12 letters. Icons: lamp, string, fan, blinds, window,
 # computer, plug.
 [[tile]]
