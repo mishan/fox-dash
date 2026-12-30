@@ -3,10 +3,11 @@
 import asyncio
 import logging
 import math
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
-from itertools import dropwhile
+from functools import partial
+from itertools import dropwhile, groupby
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -16,9 +17,8 @@ from fox_dash.snapshot import Co2, Forecast, Snapshot, Tile, Weather
 
 log = logging.getLogger(__name__)
 
-SLOW_READ_EVERY = timedelta(minutes=10)
-SLOW_READ_RETRY = timedelta(minutes=1)
-HISTORY_KEPT = timedelta(hours=1)
+READ_SLOWLY = timedelta(minutes=10)
+RETRY = timedelta(minutes=1)
 HISTORY_STEP = timedelta(minutes=30)
 FORECAST_EVERY_HOURS = 4
 LOOK_AHEAD = timedelta(hours=12)
@@ -127,7 +127,9 @@ def forecast_hours(answer: Any, entity: str, zone: tzinfo) -> tuple[Hour, ...]:
 
 
 def clock(time: datetime) -> str:
-    if time.minute == 0 and time.hour % 12 == 0:
+    if time.minute:
+        return f"{time.hour % 12 or 12}:{time:%M %p}"
+    if time.hour % 12 == 0:
         return "Noon" if time.hour else "Midnight"
     return f"{time.hour % 12 or 12} {time:%p}"
 
@@ -145,7 +147,8 @@ def weather_text(condition: str, hours: Iterable[Hour], now: datetime) -> str:
 
 def upcoming(hours: Iterable[Hour], now: datetime) -> tuple[Forecast, ...]:
     later = dropwhile(lambda h: h.time < now + timedelta(hours=1), hours)
-    picked = [h for h in later if h.time.hour % FORECAST_EVERY_HOURS == 0 and h.time.minute == 0]
+    by_hour = groupby(later, key=lambda h: (h.time.date(), h.time.hour))
+    picked = [next(rows) for (_, hour), rows in by_hour if hour % FORECAST_EVERY_HOURS == 0]
     return tuple(
         Forecast(clock(h.time), CONDITIONS[h.condition][0], settle(None, h.temperature, 0))
         for h in picked[:3]
@@ -173,25 +176,49 @@ def tile(config: TileConfig, state: Any) -> Tile:
     return Tile(config.name, text, config.icon, on)
 
 
+class SlowRead[T]:
+    """Something read every ten minutes, that the rest of the panel can do without."""
+
+    def __init__(self, name: str, empty: T, keep: timedelta) -> None:
+        self.value = empty
+        self._name, self._empty, self._keep = name, empty, keep
+        self._due = self._read = datetime.min.replace(tzinfo=UTC)
+        self._refused = False
+        self._failing = False
+
+    async def refresh(self, now: datetime, ask: Callable[[], Awaitable[T]]) -> None:
+        if now >= self._due and not self._refused:
+            try:
+                self.value = await ask()
+                self._read, self._due, self._failing = now, now + READ_SLOWLY, False
+            except HomeAssistantError as e:
+                self._due = now + RETRY
+                # Home Assistant may count refusals toward a ban, so don't collect them.
+                self._refused = isinstance(e, TokenRefusedError)
+                if not self._failing:
+                    log.warning("no %s: %s", self._name, e)
+                self._failing = True
+        if now - self._read > self._keep:
+            self.value = self._empty
+
+
 class Source:
     """Reads Home Assistant, remembering what is shown so that noise doesn't change it."""
 
     def __init__(self, config: Config, home_assistant: HomeAssistant) -> None:
         self._config = config
         self._ha = home_assistant
-        self._zone: tzinfo | None = None
+        self.zone: tzinfo = UTC  # Home Assistant's, once read
         self._shown = Snapshot("", datetime.min.date())
-        self._history: tuple[float, ...] = ()
-        self._history_read: datetime | None = None
-        self._hours: tuple[Hour, ...] = ()
-        self._slow_read_due: datetime | None = None
+        self._history = SlowRead[tuple[float, ...]]("history", (), keep=timedelta(hours=1))
+        self._hours = SlowRead[tuple[Hour, ...]]("forecast", (), keep=timedelta(days=1))
         self._missing: set[str] = set()
 
     async def read(self, now: datetime) -> Snapshot:
         """The room as it is now. Raises HomeAssistantError if that can't be found out."""
-        if self._zone is None:
-            self._zone = await self._time_zone()
-        now = now.astimezone(self._zone)
+        # First and alone: a refused token then costs one refusal, not one for every entity.
+        self.zone = await self._time_zone()
+        now = now.astimezone(self.zone)
         room, outside = self._config.room, self._config.outside
         wanted = {
             *room.temperature,
@@ -211,7 +238,10 @@ class Source:
             return next((v for e in entities if (v := value(e, low, high)) is not None), None)
 
         inside_entity = next((e for e in room.temperature if value(e, -99, 199) is not None), None)
-        await self._read_slowly(inside_entity, now)
+        if room.temperature:
+            await self._history.refresh(now, partial(self._read_history, inside_entity, now))
+        if outside.weather:
+            await self._hours.refresh(now, partial(self._read_forecast, outside.weather))
 
         shown = self._shown
         inside = settle(shown.inside, first(room.temperature, -99, 199), gap=0.7)
@@ -233,11 +263,13 @@ class Source:
             inside=inside,
             humidity=settle(shown.humidity, first(room.humidity, 0, 100), gap=2),
             co2=Co2(ppm, co2_source.estimated) if co2_source and ppm is not None else None,
-            history=self._history if inside is None else (*self._history, inside),
+            history=self._history.value if inside is None else (*self._history.value, inside),
             outside=settle(shown.outside, outdoors, gap=0.7),
             weather=CONDITIONS[now_condition][0] if now_condition else "unknown",
-            weather_text=weather_text(now_condition, self._hours, now) if now_condition else "",
-            forecast=upcoming(self._hours, now),
+            weather_text=weather_text(now_condition, self._hours.value, now)
+            if now_condition
+            else "",
+            forecast=upcoming(self._hours.value, now),
             tiles=tuple(tile(t, states[t.entity]) for t in self._config.tiles),
         )
         return self._shown
@@ -246,7 +278,7 @@ class Source:
         name = await self._ha.time_zone()
         try:
             return ZoneInfo(name)
-        except (ValueError, OSError) as e:
+        except (KeyError, ValueError, OSError) as e:
             raise HomeAssistantError("Home Assistant's time zone isn't known here") from e
 
     async def _states(self, entities: Iterable[str]) -> list[Any]:
@@ -258,26 +290,14 @@ class Source:
             raise error
         return answers
 
-    async def _read_slowly(self, inside: str | None, now: datetime) -> None:
-        """History and forecast. Without them the rest is still worth showing."""
-        if self._slow_read_due and now < self._slow_read_due:
-            return
-        self._slow_read_due = now + SLOW_READ_EVERY
-        weather = self._config.outside.weather
-        try:
-            if inside:
-                answer = await self._ha.history(inside, now - timedelta(days=1))
-                self._history, self._history_read = history_line(answer, now), now
-            if weather:
-                answer = await self._ha.hourly_forecast(weather)
-                self._hours = forecast_hours(answer, weather, now.tzinfo or UTC)
-        except HomeAssistantError as e:
-            # The token has just worked for the states, so a refusal is about this request alone.
-            if not isinstance(e, TokenRefusedError):
-                self._slow_read_due = now + SLOW_READ_RETRY
-            if self._history_read and now - self._history_read > HISTORY_KEPT:
-                self._history = ()
-            log.warning("no history or forecast: %s", e)
+    async def _read_history(self, entity: str | None, now: datetime) -> tuple[float, ...]:
+        if entity is None:
+            raise HomeAssistantError("no inside sensor has a reading")
+        start = now.astimezone(UTC) - timedelta(days=1)
+        return history_line(await self._ha.history(entity, start), now)
+
+    async def _read_forecast(self, entity: str) -> tuple[Hour, ...]:
+        return forecast_hours(await self._ha.hourly_forecast(entity), entity, self.zone)
 
     def _report_missing(self, missing: set[str]) -> None:
         for entity in sorted(missing - self._missing):

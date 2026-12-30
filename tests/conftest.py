@@ -97,10 +97,14 @@ class FakeHomeAssistant:
         if kind == "state":
             state = self.states.get(request.path.rsplit("/", 1)[1])
             return web.json_response(state, status=200 if state is not None else 404)
-        if kind == "forecast" and await request.json() != {
-            "entity_id": "weather.home",
-            "type": "hourly",
-        }:
+        # Home Assistant answers 400 without these.
+        body = await request.json() if kind == "forecast" else None
+        if kind == "forecast" and (
+            "return_response" not in request.query
+            or body != {"entity_id": "weather.home", "type": "hourly"}
+        ):
+            return web.Response(status=400)
+        if kind == "history" and request.query.get("filter_entity_id") != "sensor.room":
             return web.Response(status=400)
         answers = {
             "config": {"time_zone": self.time_zone},
@@ -108,6 +112,9 @@ class FakeHomeAssistant:
             "forecast": self.forecast,
         }
         return web.json_response(answers[kind])
+
+    def count(self, kind: str) -> int:
+        return sum(bool(re.fullmatch(ALLOWED[kind], line)) for line in self.requests)
 
     def assert_nothing_else_was_asked(self) -> None:
         allowed = "|".join(ALLOWED.values())

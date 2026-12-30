@@ -1,4 +1,4 @@
-# Copy this to config.toml and change it. A mistake stops the server, which says which line.
+# Copy this to config.toml and change it. A mistake stops the server, which says where.
 
 title = "Fox Den"
 

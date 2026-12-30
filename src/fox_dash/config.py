@@ -18,6 +18,14 @@ from fox_dash.snapshot import TileIcon
 TILE_DOMAINS = ("binary_sensor", "cover", "fan", "input_boolean", "light", "switch")
 
 
+# What to say in place of pydantic's words, which are for programmers
+ADVICE = {
+    "extra_forbidden": "isn't a setting; check the spelling",
+    "string_pattern_mismatch": "should be an entity ID, like sensor.room or weather.home",
+    "tuple_type": "should be a list, in [ ]; tiles use [[tile]]",
+}
+
+
 class ConfigError(Exception):
     """A mistake in the config, worded for the person who has to fix it."""
 
@@ -84,7 +92,9 @@ def load(path: Path) -> tuple[Config, SecretStr]:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         raise ConfigError(f"{path} isn't valid TOML: {e}") from None
     except ValidationError as e:
-        lines = [f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()]
+        lines = [
+            f"{'.'.join(map(str, x['loc']))}: {ADVICE.get(x['type'], x['msg'])}" for x in e.errors()
+        ]
         raise ConfigError("\n".join([f"{path} has mistakes:", *lines])) from None
     if not token or not token.isascii() or not token.isprintable():
         raise ConfigError(f"{config.home_assistant.token_file} doesn't hold a token")

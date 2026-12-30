@@ -4,7 +4,7 @@ import logging
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -117,15 +117,24 @@ async def test_any_failure_is_reported_and_recovered_from(
         error = TokenRefusedError if failure == "refused" else HomeAssistantError
         with pytest.raises(error) as raised:
             await source.read(NOW)
-        assert TOKEN not in str(raised.value)
+        assert TOKEN not in repr((raised.value, raised.value.__cause__))
     else:
         partial = await source.read(NOW)
         assert (partial.inside, partial.tiles) == (70, EXPECTED.tiles)
-        assert "no history or forecast" in caplog.text
+        assert partial.history == ((70,) if kind == "history" else EXPECTED.history)
+        assert partial.forecast == (() if kind == "forecast" else EXPECTED.forecast)
+        await source.read(NOW + timedelta(seconds=70))
+        assert caplog.text.count(f"no {kind}: ") == 1
     assert kind in fake_ha.seen
     assert TOKEN not in caplog.text
 
     fake_ha.broken.clear()
+    if kind == "forecast" and failure == "refused":
+        await source.read(NOW + timedelta(hours=1))
+        assert fake_ha.count("forecast") == 1
+        return
+    if kind == "history" and failure == "refused":
+        return
     later = await source.read(NOW + timedelta(minutes=11))
     assert (later.forecast, later.tiles) == (EXPECTED.forecast, EXPECTED.tiles)
     assert len(later.history) > 40
@@ -140,8 +149,83 @@ async def test_history_is_dropped_once_it_is_too_old_to_be_the_last_day(
     assert (await source.read(NOW + timedelta(hours=2))).history == (70,)
 
 
+async def test_dead_sensor_loses_its_history_and_gets_it_back(
+    source: Source, fake_ha: FakeHomeAssistant
+) -> None:
+    await source.read(NOW)
+    working = {name: fake_ha.states[name] for name in ("sensor.room", "sensor.spare")}
+    fake_ha.states |= {name: {"state": "unavailable"} for name in working}
+    assert (await source.read(NOW + timedelta(hours=2))).history == ()
+    fake_ha.states |= working
+    assert len((await source.read(NOW + timedelta(hours=2, minutes=1))).history) > 40
+
+
+async def test_small_changes_keep_what_is_shown(source: Source, fake_ha: FakeHomeAssistant) -> None:
+    def set_states(room: str, humidity: str, co2: str, garden: str) -> None:
+        names = ("sensor.room", "sensor.humidity", "sensor.co2", "sensor.garden")
+        readings = (room, humidity, co2, garden)
+        fake_ha.states |= {n: {"state": r} for n, r in zip(names, readings, strict=True)}
+
+    await source.read(NOW)
+    set_states("70.6", "42.5", "680", "45.6")
+    assert await source.read(NOW + timedelta(minutes=1)) == EXPECTED
+    set_states("70.8", "43.2", "700", "47")
+    moved = await source.read(NOW + timedelta(minutes=9))
+    assert (moved.inside, moved.humidity, moved.co2, moved.outside) == (71, 43, Co2(700), 47)
+    assert (fake_ha.count("history"), fake_ha.count("forecast")) == (1, 1)
+    await source.read(NOW + timedelta(minutes=10))
+    assert (fake_ha.count("history"), fake_ha.count("forecast")) == (2, 2)
+
+
+async def test_revoked_token_is_refused_only_once_a_read(
+    source: Source, fake_ha: FakeHomeAssistant
+) -> None:
+    await source.read(NOW)
+    fake_ha.broken = dict.fromkeys(ALLOWED, FAILURES["refused"])
+    before = len(fake_ha.requests)
+    with pytest.raises(TokenRefusedError):
+        await source.read(NOW + timedelta(minutes=11))
+    assert len(fake_ha.requests) == before + 1
+
+
+@pytest.mark.parametrize("now", [NOW, datetime(2026, 11, 1, 20, tzinfo=UTC)])
+async def test_history_covers_a_day_even_when_the_clocks_change(
+    source: Source, fake_ha: FakeHomeAssistant, now: datetime
+) -> None:
+    await source.read(now)
+    start = (now - timedelta(days=1)).isoformat()
+    assert f"GET /api/history/period/{start}" in fake_ha.requests
+
+
+async def test_half_hour_time_zone_has_a_forecast(
+    source: Source, fake_ha: FakeHomeAssistant
+) -> None:
+    fake_ha.time_zone = "Asia/Kolkata"
+    snapshot = await source.read(NOW)
+    assert [f.label for f in snapshot.forecast] == ["12:30 AM", "4:30 AM", "8:30 AM"]
+    assert snapshot.weather_text == "Rain until 4:30 AM"
+
+
+@pytest.mark.parametrize("zone", ["Mars/Olympus", "../etc", "", None])
+async def test_unknown_time_zone_is_reported(
+    source: Source, fake_ha: FakeHomeAssistant, zone: str | None
+) -> None:
+    fake_ha.time_zone = zone
+    with pytest.raises(HomeAssistantError, match="time zone"):
+        await source.read(NOW)
+
+
+async def test_missing_entity_is_reported_once(
+    source: Source, fake_ha: FakeHomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    del fake_ha.states["light.lamp"]
+    await source.read(NOW)
+    await source.read(NOW + timedelta(minutes=1))
+    assert caplog.text.count("no entity light.lamp") == 1
+
+
 async def test_command_draws_the_room(config_file: Path, fake_ha: FakeHomeAssistant) -> None:
-    async def draw() -> tuple[int | None, str]:
+    async def draw(picture: Path) -> tuple[int | None, str]:
         command = Path(sys.executable).with_name("fox-dash")
         process = await asyncio.create_subprocess_exec(
             command, "draw", config_file, picture, stdout=-1, stderr=asyncio.subprocess.STDOUT
@@ -150,11 +234,20 @@ async def test_command_draws_the_room(config_file: Path, fake_ha: FakeHomeAssist
         return process.returncode, output.decode()
 
     picture = config_file.with_name("picture.png")
-    assert await draw() == (0, "")
+    assert await draw(picture) == (0, "")
     assert picture.read_bytes().startswith(b"\x89PNG")
 
-    fake_ha.broken["state"] = FAILURES["refused"]
-    assert await draw() == (1, "fox-dash: Home Assistant refused the token\n")
+    nowhere = config_file.with_name("nowhere") / "picture.png"
+    assert await draw(nowhere) == (
+        1,
+        f"fox-dash: can't write {nowhere}: No such file or directory\n",
+    )
+    fake_ha.broken["config"] = FAILURES["refused"]
+    assert await draw(picture) == (1, "fox-dash: Home Assistant refused the token\n")
+    fake_ha.broken["config"] = FAILURES["not json"]
+    status, output = await draw(picture)
+    assert status == 1
+    assert f"Check home_assistant.url in {config_file}: http or https" in output
 
 
 @given(st.lists(st.none() | st.floats(0, 3000), min_size=1, max_size=30))

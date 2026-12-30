@@ -8,15 +8,17 @@ A room dashboard with a fox on it, for a TRMNL 7.5" (OG) DIY kit. A small server
 
 ## Trying it with your Home Assistant
 
+You need [uv](https://docs.astral.sh/uv/).
+
 1. Copy `config.example.toml` to `config.toml` and put your own entities in it.
-2. In Home Assistant, add a user who isn't an administrator. Sign in as that user and make a long-lived access token, under the user's profile, Security. Save it in `secrets/token`. Git ignores both files.
+2. In Home Assistant, add a user who isn't an administrator. Sign in as that user and make a long-lived access token, under the user's profile, Security. Make a folder called `secrets`, and save it there in a file called `token`. Git ignores both files.
 3. `uv run fox-dash draw config.toml picture.png`
 
 It only reads: [the design](docs/DESIGN.md#security) lists every request it can make.
 
 ## Working on it
 
-You need [uv](https://docs.astral.sh/uv/) and make.
+You need uv and make.
 
 ```sh
 make hooks    # once: check formatting, lint and types before each commit

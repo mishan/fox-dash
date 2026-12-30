@@ -32,8 +32,9 @@ def test_example_loads_and_names_every_icon(tmp_path: Path) -> None:
     [
         ('title = "Fox Den"', "", "title: Field required"),
         ('title = "Fox Den"', "title = ", "isn't valid TOML"),
-        ("humidity =", "humidty =", "room.humidty"),
-        ('"sensor.spare"', '"Room Sensor"', "room.temperature.1"),
+        ("humidity =", "humidty =", "room.humidty: isn't a setting"),
+        ('["sensor.humidity"]', '"sensor.humidity"', "room.humidity: should be a list"),
+        ('"sensor.spare"', '"Room Sensor"', "room.temperature.1: should be an entity ID"),
         ("estimated = true", "estimate = true", "room.co2.1.estimate"),
         ('"weather.home"', '"sensor.weather"', "outside.weather"),
         ('"light.lamp"', '"camera.lamp"', "tile.0.entity"),

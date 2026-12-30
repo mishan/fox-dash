@@ -31,7 +31,7 @@ flowchart LR
 - **Web server** answers `/api/setup`, `/api/display`, `/api/log` and the picture itself.
 - **Cadence** decides how long the kit sleeps.
 
-A background loop polls HA every 10 seconds (forecast and history every 10 minutes) and draws only when the snapshot changes. The kit's request never waits on HA, which keeps its radio on for as short a time as possible.
+A background loop polls HA every 10 seconds, asking for the time zone first so that a refused token is refused once (forecast and history every 10 minutes) and draws only when the snapshot changes. The kit's request never waits on HA, which keeps its radio on for as short a time as possible.
 
 ## Config
 
@@ -146,7 +146,7 @@ In memory: the last few pictures by name, the values shown, the power guess and 
 | One entity missing or unavailable | `--` in its place, or a dashed tile for a device |
 | No devices in the config | a line saying so, where the tiles go |
 | HA unreachable | the last picture, with its old time; after an hour, one more with "No updates since" that time, white on black |
-| Only history or the forecast fails | the rest as usual; the 24-hour line goes after an hour, and past forecasts drop off |
+| Only history or the forecast fails, or the user may not read it | the rest as usual; the 24-hour line goes after an hour, and past forecasts drop off |
 | HA refuses the token | the same; the server logs it once and waits 15 minutes between tries, so HA does not ban it |
 | HA unreachable since startup | a "waking up" picture |
 | Drawing fails | the last picture, and an error in the log |

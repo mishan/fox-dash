@@ -15,6 +15,10 @@ class HomeAssistantError(Exception):
     """No usable answer from Home Assistant."""
 
 
+class NotFoundError(HomeAssistantError):
+    pass
+
+
 class TokenRefusedError(HomeAssistantError):
     """Asking again soon could get this address banned."""
 
@@ -34,7 +38,10 @@ class HomeAssistant:
 
     async def state(self, entity: str) -> Any:
         """The entity's state object, or None if there is no such entity."""
-        return await self._ask("GET", f"/api/states/{entity}")
+        try:
+            return await self._ask("GET", f"/api/states/{entity}")
+        except NotFoundError:
+            return None
 
     async def history(self, entity: str, start: datetime) -> Any:
         return await self._ask(
@@ -72,9 +79,10 @@ class HomeAssistant:
                 if response.status in (401, 403):
                     raise TokenRefusedError("Home Assistant refused the token")
                 if response.status == 404:
-                    return None
+                    raise NotFoundError(f"{path} answered 404")
                 if response.status != 200:
                     raise HomeAssistantError(f"{path} answered {response.status}")
                 return await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError) as e:
-            raise HomeAssistantError(f"{path}: {type(e).__name__}") from e
+            # The original can hold the request, and so the token.
+            raise HomeAssistantError(f"{path}: {type(e).__name__}") from None
