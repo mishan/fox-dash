@@ -1,9 +1,9 @@
 import re
 import secrets
 import tomllib
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -14,10 +14,12 @@ from pydantic import (
     HttpUrl,
     SecretStr,
     ValidationError,
+    model_validator,
 )
 
-from fox_dash.snapshot import TileIcon
+from fox_dash.snapshot import TileIcon, Weather
 
+DAY = 24 * 60  # minutes
 TILE_DOMAINS = ("binary_sensor", "cover", "fan", "input_boolean", "light", "switch")
 
 
@@ -118,15 +120,61 @@ class SceneConfig(_Section):
     first: Annotated[MonthAndDay, Field(alias="from")]
     last: Annotated[MonthAndDay, Field(alias="to")]
     title: str | None = None
+    all_day: bool = True
+
+
+class PackScene(SceneConfig):
+    all_day: bool = False
+
+
+class MoodConfig(_Section):
+    file: Path
+    when: Annotated[
+        tuple[Weather | Literal["morning", "day", "bedtime", "asleep", "hot"], ...],
+        Field(min_length=1),
+    ]
 
 
 class Pack(_Section):
     default: Path
-    scenes: Annotated[tuple[SceneConfig, ...], Field(alias="scene")] = ()
+    scenes: Annotated[tuple[PackScene, ...], Field(alias="scene")] = ()
+    moods: Annotated[tuple[MoodConfig, ...], Field(alias="mood")] = ()
+
+
+def _minutes(value: Any) -> Any:
+    try:
+        time = datetime.strptime(value, "%H:%M")
+    except (TypeError, ValueError):
+        raise ValueError('should be a time in quotes, like "21:30"') from None
+    return time.hour * 60 + time.minute
+
+
+Minutes = Annotated[int, BeforeValidator(_minutes)]
+
+
+class Hours(_Section):
+    """When each part of the day starts, in minutes from midnight."""
+
+    morning: Minutes = 6 * 60
+    day: Minutes = 9 * 60
+    bedtime: Minutes = 21 * 60
+    asleep: Minutes = 23 * 60
+
+    def part(self, minutes: int) -> str:
+        return min(self, key=lambda part: (minutes - part[1]) % DAY)[0]
+
+    @model_validator(mode="after")
+    def _in_order(self) -> Self:
+        since_morning = [(start - self.morning) % DAY for _, start in self]
+        if since_morning != sorted(set(since_morning)):
+            raise ValueError("should go morning, day, bedtime, asleep, each at its own time")
+        return self
 
 
 class ArtConfig(_Section):
     pack: str = "fox"
+    hours: Hours = Hours()
+    hot: float | None = None
     scenes: Annotated[tuple[SceneConfig, ...], Field(alias="scene")] = ()
 
 

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="230 16 324 320">
+<style>.line { fill: none; stroke: #000; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }</style>
+<defs>
+  <!-- The panel has no gray: fur is a pixel-aligned checkerboard. -->
+  <pattern id="fur" width="2" height="2" patternUnits="userSpaceOnUse" shape-rendering="crispEdges">
+    <rect width="2" height="2" fill="#fff"/><rect width="1" height="1"/><rect x="1" y="1" width="1" height="1"/>
+  </pattern>
+<clipPath id="peek"><path d="M400 104 C450 104 484 134 482 172 C480 214 446 234 400 234 C354 234 320 214 318 172 C316 134 350 104 400 104 z"/></clipPath></defs>
+<g transform="translate(284 72) scale(1.1)">
+<path class="line" style="stroke-width:3.5;fill:#fff" d="M-26 12 a12 12 0 0 1 2 -24 a18 18 0 0 1 34 -4 a14 14 0 0 1 14 28 z"/>
+</g>
+<g transform="translate(280 116) scale(1)">
+<path d="M6 -24 L-14 6 H-2 L-8 28 L14 -6 H2 z"/>
+</g>
+<g transform="translate(516 66) scale(1)">
+<path class="line" style="stroke-width:3.5;fill:#fff" d="M-26 12 a12 12 0 0 1 2 -24 a18 18 0 0 1 34 -4 a14 14 0 0 1 14 28 z"/>
+</g>
+<g transform="translate(522 112) scale(1.15)">
+<path d="M6 -24 L-14 6 H-2 L-8 28 L14 -6 H2 z"/>
+</g>
+<path class="line" style="stroke-width:4;fill:#fff" d="M330 98 C324 78 330 66 338 60 C350 64 360 70 366 76 M470 98 C476 78 470 66 462 60 C450 64 440 70 434 76"/><path class="line" style="stroke-width:4;fill:#fff" d="M400 66 C452 62 486 92 492 140 C500 196 520 260 532 330 L268 330 C280 260 300 196 308 140 C314 92 348 62 400 66 z"/><path d="M300 242 Q301.2 248.8 308 250 Q301.2 251.2 300 258 Q298.8 251.2 292 250 Q298.8 248.8 300 242 z"/><path d="M330 274 Q331.2 280.8 338 282 Q331.2 283.2 330 290 Q328.8 283.2 322 282 Q328.8 280.8 330 274 z"/><path d="M296 300 Q297.2 306.8 304 308 Q297.2 309.2 296 316 Q294.8 309.2 288 308 Q294.8 306.8 296 300 z"/><path d="M372 254 Q373.2 260.8 380 262 Q373.2 263.2 372 270 Q370.8 263.2 364 262 Q370.8 260.8 372 254 z"/><path d="M410 276 Q411.2 282.8 418 284 Q411.2 285.2 410 292 Q408.8 285.2 402 284 Q408.8 282.8 410 276 z"/><path d="M366 304 Q367.2 310.8 374 312 Q367.2 313.2 366 320 Q364.8 313.2 358 312 Q364.8 310.8 366 304 z"/><path d="M448 250 Q449.2 256.8 456 258 Q449.2 259.2 448 266 Q446.8 259.2 440 258 Q446.8 256.8 448 250 z"/><path d="M476 284 Q477.2 290.8 484 292 Q477.2 293.2 476 300 Q474.8 293.2 468 292 Q474.8 290.8 476 284 z"/><path d="M506 254 Q507.2 260.8 514 262 Q507.2 263.2 506 270 Q504.8 263.2 498 262 Q504.8 260.8 506 254 z"/><path d="M438 308 Q439.2 314.8 446 316 Q439.2 317.2 438 324 Q436.8 317.2 430 316 Q436.8 314.8 438 308 z"/><path d="M512 304 Q513.2 310.8 520 312 Q513.2 313.2 512 320 Q510.8 313.2 504 312 Q510.8 310.8 512 304 z"/><path d="M312 206 Q313.2 212.8 320 214 Q313.2 215.2 312 222 Q310.8 215.2 304 214 Q310.8 212.8 312 206 z"/><path d="M488 214 Q489.2 220.8 496 222 Q489.2 223.2 488 230 Q486.8 223.2 480 222 Q486.8 220.8 488 214 z"/><path d="M400 76 Q401.2 82.8 408 84 Q401.2 85.2 400 92 Q398.8 85.2 392 84 Q398.8 82.8 400 76 z"/><path d="M350 84 Q351.2 90.8 358 92 Q351.2 93.2 350 100 Q348.8 93.2 342 92 Q348.8 90.8 350 84 z"/><path d="M450 84 Q451.2 90.8 458 92 Q451.2 93.2 450 100 Q448.8 93.2 442 92 Q448.8 90.8 450 84 z"/><g clip-path="url(#peek)"><path class="line" style="stroke-width:4;fill:url(#fur)" d="M400 104 C450 104 484 134 482 172 C480 214 446 234 400 234 C354 234 320 214 318 172 C316 134 350 104 400 104 z"/><g transform="translate(400 0)">
+  <path style="fill:#fff" d="M-86 191 C-62 168 -30 168 -14 186 Q0 172 14 186 C30 168 62 168 86 191 C60 198 40 224 0 224 C-40 224 -60 198 -86 191 z"/><ellipse cx="-34" cy="162" rx="11" ry="13"/><ellipse cx="34" cy="162" rx="11" ry="13"/><circle cx="-30" cy="157" r="4.5" fill="#fff"/><circle cx="38" cy="157" r="4.5" fill="#fff"/><circle cx="-38" cy="168" r="2" fill="#fff"/><circle cx="30" cy="168" r="2" fill="#fff"/>  <ellipse cy="194" rx="10" ry="7"/><path class="line" style="stroke-width:3" d="M0 200 v5 M-9 211 q4.5 -6 9 0 q4.5 -6 9 0"/>
+</g>
+</g><path class="line" style="stroke-width:5" d="M400 104 C450 104 484 134 482 172 C480 214 446 234 400 234 C354 234 320 214 318 172 C316 134 350 104 400 104 z"/><ellipse cx="384" cy="240" rx="13" ry="9"/><ellipse cx="416" cy="240" rx="13" ry="9"/></svg>

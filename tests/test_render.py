@@ -31,7 +31,7 @@ def changed_area(a: Image.Image, b: Image.Image) -> tuple[int, int, int, int] | 
 
 def test_readme_shows_what_the_demo_draws() -> None:
     committed = Image.open(Path("docs/dashboard.png"))
-    assert changed_area(committed, draw(scene=ART.scene(demo.SNAPSHOT.today))) is None
+    assert changed_area(committed, draw(scene=ART.scene(demo.SNAPSHOT, demo.UPDATED))) is None
 
 
 def test_picture_is_what_the_panel_takes() -> None:

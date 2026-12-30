@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -30,7 +30,7 @@ steps = st.lists(
 @example([("no answer", 60), ("no answer", 1), ("same", 1)])
 @given(steps)
 def test_new_picture_exactly_when_there_is_something_new(steps: list[tuple[str, int]]) -> None:
-    panel = Panel("", lambda _: NO_SCENE)
+    panel = Panel("", lambda *_: NO_SCENE)
     now, room = NOW, demo.SNAPSHOT
     panel.answered(room, now)
     drawn = answered = now
@@ -101,10 +101,24 @@ def test_battery_level_does_not_flicker() -> None:
     assert levels == [4, 4, 4, 3, 3, 0]
 
 
+def test_scene_that_changes_with_the_hour_is_drawn_at_once() -> None:
+    evening = Scene(NO_SCENE.svg, "Evening")
+    panel = Panel("", lambda _, at: evening if at.hour >= 21 else NO_SCENE)
+    before = NOW.replace(hour=20, minute=59)
+    panel.answered(demo.SNAPSHOT, before)
+    name, picture = panel.name, panel.picture
+    panel.answered(demo.SNAPSHOT, before + timedelta(minutes=1))
+    assert panel.name != name
+    assert panel.picture != picture
+    name = panel.name
+    panel.answered(demo.SNAPSHOT, before + timedelta(minutes=2))
+    assert panel.name == name
+
+
 def test_ages_are_right_when_the_clocks_change() -> None:
     pacific = ZoneInfo("America/Los_Angeles")
     before = datetime(2026, 3, 8, 9, 59, 50, tzinfo=UTC)  # 1:59:50 AM, then 3 AM
-    panel = Panel("", lambda _: NO_SCENE)
+    panel = Panel("", lambda *_: NO_SCENE)
     panel.answered(demo.SNAPSHOT, before.astimezone(pacific))
     name = panel.name
     panel.unanswered("", (before + timedelta(seconds=20)).astimezone(pacific))
@@ -117,8 +131,8 @@ def test_ages_are_right_when_the_clocks_change() -> None:
 def test_waiting_picture_gives_way_to_an_empty_room() -> None:
     days: list[date | None] = []
 
-    def scene(day: date | None) -> Scene:
-        days.append(day)
+    def scene(snapshot: Snapshot | None, _: time) -> Scene:
+        days.append(snapshot.today if snapshot else None)
         return NO_SCENE
 
     panel = Panel("", scene)
