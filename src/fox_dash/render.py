@@ -34,6 +34,10 @@ def _font(size: int, weight: int) -> ImageFont.FreeTypeFont:
     return font
 
 
+def text_width(text: str, size: int, weight: int = 500) -> float:
+    return _font(size, weight).getlength(text)
+
+
 @cache
 def _characters() -> frozenset[int]:
     return frozenset(TTFont(io.BytesIO(_font_data())).getBestCmap())
@@ -47,11 +51,11 @@ def fit(text: str, size: int, width: float, weight: int, smallest: int) -> tuple
     words = unicodedata.normalize("NFC", text).split()
     kept = ("".join(c for c in word if ord(c) in _characters()) for word in words)
     text = " ".join(word for word in kept if word)
-    while size > smallest and _font(size, weight).getlength(text) > width:
+    while size > smallest and text_width(text, size, weight) > width:
         size -= 1
-    if _font(size, weight).getlength(text) <= width:
+    if text_width(text, size, weight) <= width:
         return text, size
-    while text and _font(size, weight).getlength(text + "...") > width:
+    while text and text_width(text + "...", size, weight) > width:
         text = text[:-1].rstrip()
     return text + "...", size
 
@@ -84,10 +88,13 @@ def scene(name: str) -> str:
     return (files("fox_dash") / "art" / "fox" / f"{name}.svg").read_text()
 
 
-def render(snapshot: Snapshot, updated: time, scene_svg: str) -> bytes:
+def render(snapshot: Snapshot, updated: time, scene_svg: str, *, stale: bool = False) -> bytes:
+    """`stale` marks a picture too old to trust, still showing when it was last updated."""
     svg = _templates.get_template("dashboard.svg.j2").render(
         s=snapshot,
         updated=updated,
+        stale=stale,
+        text_width=text_width,
         scene=base64.b64encode(scene_svg.encode()).decode(),
         fit=fit,
         points=chart_points(snapshot.history),

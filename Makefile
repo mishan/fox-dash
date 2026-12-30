@@ -2,7 +2,7 @@
 
 # What CI runs
 check: fast
-	uv run --locked pytest
+	uv run --locked pytest -n 4
 
 fast:
 	uv run --locked ruff format --check

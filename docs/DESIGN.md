@@ -40,28 +40,38 @@ One TOML file, kept out of git, with an example in the repo. The HA token is in 
 ```toml
 title = "Fox Den"
 
-[server]
-port = 8080
-[kit]
-mac = "AA:BB:CC:DD:EE:FF"
-power = "auto"                            # auto (a guess, see Cadence), plugged or battery
-plugged_seconds = 30                      # 15 or more
-battery_seconds = 900
+[home_assistant]
+url = "http://homeassistant.local:8123"
+token_file = "secrets/token"
 
 [room]
 temperature = ["sensor.room_temperature"]
+humidity = ["sensor.room_humidity"]
 co2 = ["sensor.room_co2", { entity = "sensor.room_eco2", estimated = true }]
+
+[outside]
+temperature = ["sensor.garden_temperature"]
+weather = "weather.home"
 
 [[tile]]
 entity = "light.room"
 name = "Main lights"
 icon = "lamp"
 
+[server]
+port = 8080
+
+[kit]
+mac = "AA:BB:CC:DD:EE:FF"
+power = "auto"            # auto (a guess, see Cadence), plugged or battery
+plugged_seconds = 30      # 15 or more
+battery_seconds = 900
+
 [art]
 pack = "fox"
 ```
 
-A reading is a list: the first entity with a usable value wins. An estimated one is marked `~`. A mistake in the config stops the server at startup, with a message naming the key.
+A reading is a list: the first entity with a usable value wins. An estimated one is marked `~`. A tile shows a light, switch, fan, cover, binary sensor or input boolean. A mistake in the config stops the server at startup, with a message naming the key.
 
 ## Art packs
 
@@ -104,7 +114,8 @@ The firmware has no lower limit, so the config refuses less than 15 seconds. The
 | Humidity | it is 2 points or more from the one shown |
 | CO2 | it is 40 ppm or more from the one shown, then to the nearest 50 |
 | Tiles, weather, date | at once |
-| 24-hour line, high and low, forecast | on their 10-minute read, if they look different |
+| 24-hour line, high and low | each half hour, and with the inside temperature |
+| Forecast | on its 10-minute read, if it is different |
 | Kit's battery | in quarters |
 | "Updated" | with any of these, and after 15 minutes without one, if HA answered |
 
@@ -134,7 +145,8 @@ In memory: the last few pictures by name, the values shown, the power guess and 
 |---|---|
 | One entity missing or unavailable | `--` in its place, or a dashed tile for a device |
 | No devices in the config | a line saying so, where the tiles go |
-| HA unreachable | the last picture, with its old time |
+| HA unreachable | the last picture, with its old time; after an hour, one more with "No updates since" that time, white on black |
+| Only history or the forecast fails | the rest as usual; the 24-hour line goes after an hour, and past forecasts drop off |
 | HA refuses the token | the same; the server logs it once and waits 15 minutes between tries, so HA does not ban it |
 | HA unreachable since startup | a "waking up" picture |
 | Drawing fails | the last picture, and an error in the log |
