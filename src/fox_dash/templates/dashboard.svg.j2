@@ -1,0 +1,61 @@
+{% macro text(value, x, y, size, width, weight=500, anchor="start") %}
+{% set fitted, size = fit(value, size, width, weight) %}
+<text x="{{ x }}" y="{{ y }}" font-size="{{ size }}" font-weight="{{ weight }}" text-anchor="{{ anchor }}">{{ fitted }}</text>
+{% endmacro %}
+{% macro degrees(value) %}{{ "--" if value is none else "%d°" % value }}{% endmacro %}
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="Fredoka" font-weight="500">
+{% include "icons.svg" %}
+<rect width="800" height="480" fill="#fff"/>
+{# The nested viewport clips the scene to its box. #}
+<svg x="230" y="16" width="324" height="320">{{ scene | safe }}</svg>
+
+{{ text(s.title, 24, 48, 40, 224, 600) }}
+{{ text("{:%A, %B} {}".format(s.today, s.today.day), 776, 32, 24, 300, anchor="end") }}
+{% set clock = "Updated {}:{:%M %p}".format(updated.hour % 12 or 12, updated) %}
+{% if s.battery_quarters is none %}
+{{ text(clock, 776, 55, 17, 200, anchor="end") }}
+{% else %}
+{{ text(clock, 734, 55, 17, 200, anchor="end") }}
+<rect x="744" y="42" width="27" height="14" rx="3" fill="none" stroke="#000" stroke-width="2"/><rect x="772" y="46" width="4" height="6"/>
+<rect x="747" y="45" width="{{ 21 * s.battery_quarters / 4 }}" height="8"/>
+{% endif %}
+
+{{ text("Inside", 24, 104, 24, 120) }}
+{{ text(degrees(s.inside), 20, 184, 84, 128, 600) }}
+<path fill="none" stroke="#000" stroke-width="4" stroke-linejoin="round" d="M170 128 c-9 12 -12 17 -12 23 a12 12 0 0 0 24 0 c0 -6 -3 -11 -12 -23 z"/>
+{{ text("--" if s.humidity is none else "%d%%" % s.humidity, 194, 158, 26, 60) }}
+<text x="158" y="188" font-size="20">CO<tspan font-size="14" dy="4">2</tspan><tspan dy="-4"> {{ "--" if s.co2 is none else "%s%d ppm" % ("~" if s.co2.estimated else "", s.co2.ppm) }}</tspan></text>
+{{ text("Last 24 hours", 24, 228, 17, 200) }}
+{% if points %}
+<polyline fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="{% for x, y in points %}{{ "%.1f,%.1f " % (x, y) }}{% endfor %}"/>
+<circle cx="{{ points[-1][0] }}" cy="{{ points[-1][1] }}" r="6"/>
+{% endif %}
+{{ text("High " ~ degrees(s.history | max | round | int if points else none), 24, 322, 17, 100) }}
+{{ text("Low " ~ degrees(s.history | min | round | int if points else none), 228, 322, 17, 100, anchor="end") }}
+
+{{ text("Outside", 560, 104, 24, 120) }}
+{{ text(degrees(s.outside), 556, 184, 84, 128, 600) }}
+<g fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<use href="#weather-{{ s.weather }}" transform="translate(738 146) scale(1.25)"/>
+{% for f in s.forecast[:3] %}
+<use href="#weather-{{ f.weather }}" transform="translate({{ 588 + 82 * loop.index0 }} 284) scale(.62)"/>
+{% endfor %}
+</g>
+{{ text(s.weather_text, 560, 224, 21, 216) }}
+{% for f in s.forecast[:3] %}
+{{ text(f.label, 586 + 82 * loop.index0, 256, 17, 76, anchor="middle") }}
+{{ text(degrees(f.temperature), 586 + 82 * loop.index0, 324, 20, 76, anchor="middle") }}
+{% endfor %}
+<path stroke="#000" stroke-width="4" stroke-linecap="round" d="M24 336 H776"/>
+
+{% set width = (748 - 12 * (s.tiles | length - 1)) / (s.tiles | length or 1) %}
+{% for tile in s.tiles %}
+{% set ink, paper = ("#fff", "#000") if tile.on else ("#000", "#fff") %}
+<g transform="translate({{ 26 + loop.index0 * (width + 12) }} 352)" fill="{{ ink }}">
+<rect width="{{ width }}" height="112" rx="16" fill="{{ paper }}" stroke="#000" stroke-width="3"/>
+<use href="#tile-{{ tile.icon }}" transform="translate(32 32)" fill="none" stroke="{{ ink }}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+{{ text(tile.name, 14, 78, 21, width - 24) }}
+{{ text(tile.state, 14, 100, 18, width - 24) }}
+</g>
+{% endfor %}
+</svg>

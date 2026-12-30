@@ -7,6 +7,11 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Misha Nasledov" }]
 requires-python = ">=3.13"
+dependencies = [
+    "jinja2>=3.1.6",
+    "pillow>=13.0.0",
+    "resvg-py>=0.6.0",
+]
 
 [project.scripts]
 fox-dash = "fox_dash.cli:main"
@@ -35,6 +40,7 @@ filterwarnings = ["error"]
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.179.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",

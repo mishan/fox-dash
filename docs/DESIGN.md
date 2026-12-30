@@ -80,7 +80,7 @@ to = "10-31"
 
 - When several match, the shortest range wins, so a holiday beats its season. Two equally short ranges that overlap are an error at startup.
 - Ranges may cross New Year. The date is local, in HA's time zone.
-- A scene draws in a fixed box between the inside and outside columns, in pure black and white. It uses a pixel checkerboard for fur, as the panel has no gray.
+- A scene draws in a fixed box, 324x320 at (230, 16), between the inside and outside columns, in pure black and white. Anything past the box is cut off. It uses a pixel checkerboard for fur, as the panel has no gray.
 - Scenes are trusted files installed by the owner. The server never fetches them.
 
 ## Cadence
