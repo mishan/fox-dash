@@ -88,12 +88,21 @@ def scene(name: str) -> str:
     return (files("fox_dash") / "art" / "fox" / f"{name}.svg").read_text()
 
 
-def render(snapshot: Snapshot, updated: time, scene_svg: str, *, stale: bool = False) -> bytes:
-    """`stale` marks a picture too old to trust, still showing when it was last updated."""
+def render(
+    snapshot: Snapshot,
+    updated: time,
+    scene_svg: str,
+    *,
+    stale: bool = False,
+    notice: str | None = None,
+) -> bytes:
+    """`stale` marks a picture too old to trust, still showing when it was last updated.
+    A notice says why there is nothing to show yet, in place of the date and the tiles."""
     svg = _templates.get_template("dashboard.svg.j2").render(
         s=snapshot,
         updated=updated,
         stale=stale,
+        notice=notice,
         text_width=text_width,
         scene=base64.b64encode(scene_svg.encode()).decode(),
         fit=fit,

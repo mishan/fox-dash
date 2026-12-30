@@ -42,6 +42,8 @@ def test_example_loads_and_names_every_icon(tmp_path: Path) -> None:
         ("[[tile]]", '[[tile]]\nentity="fan.a"\nname="a"\nicon="fan"\n' * 5 + "[[tile]]", "tile"),
         ('token_file = "token"', 'token_file = "nowhere"', "nowhere"),
         ('"http://ha.example:8123"', '"ha.example"', "home_assistant.url"),
+        ("[room]", "[kit]\nmac = 'AA:BB'\n[room]", "kit.mac: .*AA:BB:CC:DD:EE:FF"),
+        ("[room]", "[kit]\nplugged_seconds = 5\n[room]", "kit.plugged_seconds"),
     ],
 )
 def test_mistake_is_named(tmp_path: Path, old: str, new: str, named: str) -> None:

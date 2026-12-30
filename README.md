@@ -4,7 +4,7 @@ A room dashboard with a fox on it, for a TRMNL 7.5" (OG) DIY kit. A small server
 
 ![The dashboard: room and outside readings on either side of a fox, with five devices below](docs/dashboard.png)
 
-**Early days:** it reads Home Assistant and draws the picture, but doesn't talk to the kit yet. [docs/DESIGN.md](docs/DESIGN.md) says what it will do, what it will support, and how.
+**Early days:** it runs, and works with the kit's released firmware in TRMNL's simulator. It hasn't been tried on a real kit yet. [docs/DESIGN.md](docs/DESIGN.md) says what it will do, what it will support, and how.
 
 ## Trying it with your Home Assistant
 
@@ -16,14 +16,23 @@ You need [uv](https://docs.astral.sh/uv/).
 
 It only reads: [the design](docs/DESIGN.md#security) lists every request it can make.
 
+## Giving it to the kit
+
+1. `uv run fox-dash serve config.toml`, on a machine that is always on. It makes a key for the kit in `secrets/kit-key`; keep that file.
+2. If the kit has been used before, hold its button for 15 seconds, so that it starts afresh. Turn it on, join the Wi-Fi network it makes, and open its settings. Choose your own Wi-Fi, and under the custom server enter `http://` and that machine's address and port, such as `http://192.0.2.10:8080`.
+3. The kit's screen shows a line with its MAC address. Put that line under `[kit]` in the config, start the server again and press the kit's button.
+
+Only use it on a home network you trust: the kit and the server talk without encryption.
+
 ## Working on it
 
 You need uv and make.
 
 ```sh
-make hooks    # once: check formatting, lint and types before each commit
-make check    # everything CI runs
-make format   # fix formatting and simple lint
+make hooks      # once: check formatting, lint and types before each commit
+make check      # formatting, lint, types and tests
+make simulator  # the kit's own firmware against the server; downloads about 40 MB once
+make format     # fix formatting and simple lint
 uv run fox-dash demo picture.png
 ```
 

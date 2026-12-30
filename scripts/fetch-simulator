@@ -1,0 +1,18 @@
+#!/bin/sh
+# Downloads TRMNL's simulator and the kit's released firmware, checks them, and prints the folder.
+set -eu
+dir="${XDG_CACHE_HOME:-$HOME/.cache}/fox-dash/simulator-1"
+sim=trmnl-sim-v0.11.0-linux-x86_64-headless.tar.gz
+kit=FW1.8.23-TRMNL_7inch5_OG_DIY_Kit
+firmware=https://trmnl-fw.s3.us-east-2.amazonaws.com/byod/seeed_OG_DIY_Kit/flash/FW1.8.23
+if [ ! -d "$dir" ]; then
+	mkdir -p "$dir.partial"
+	cd "$dir.partial"
+	curl -sSfL -o "$sim" "https://github.com/usetrmnl/trmnl-sim/releases/download/v0.11.0/$sim"
+	curl -sSfL -o "$kit.bin" "$firmware.bin"
+	curl -sSfL -o "$kit.elf" "$firmware.elf"
+	sha256sum --check --quiet "$OLDPWD/scripts/simulator.sha256" >&2
+	tar xzf "$sim"
+	mv "$dir.partial" "$dir"
+fi
+echo "$dir"

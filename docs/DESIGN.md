@@ -121,9 +121,11 @@ The firmware has no lower limit, so the config refuses less than 15 seconds. The
 
 The gap between the reading and the value shown keeps one that hovers at a boundary from redrawing the panel each time.
 
-Every picture gets a new name, `fox-dash-panel-` and 12 random hex digits: the firmware skips a name it is showing, and it cleans up old pictures by the first 13 characters. The same picture is also given a new name when the kit woke for any reason but its timer, or had an error since the last picture. Its screen is covered then, and redrawing a stored picture may reset this kit (trmnl-firmware pull request 975).
+Every picture gets a new name, `fox-dash-panel-` and 12 random hex digits: the firmware skips a name it is showing, and it cleans up old pictures by the first 13 characters. The same picture is also given a new name when the kit woke for any reason but its timer, or has reported an error (`/api/log`) or a sleep the server didn't ask for since the last picture. Its screen is covered then, and redrawing a stored picture may reset this kit (trmnl-firmware pull request 975). That answer also asks for a full refresh (`maximum_compatibility`), as a light one leaves the loading screen showing through.
 
 ## Talking to the kit
+
+The kit is told its MAC address on its own screen, so the config can leave it out until then.
 
 | Request | Answer | Trap |
 |---|---|---|
@@ -133,11 +135,11 @@ Every picture gets a new name, `fox-dash-panel-` and 12 random hex digits: the f
 | the picture | `Content-Type: image/png` | any other type is silently not drawn |
 
 - `image_url` is built from the request's `Host` header. The kit sends its key with the picture request only when that address matches the one typed into its portal.
-- The picture can change, or the server restart, between the two requests. An unknown name from the right kit gets the current picture, as a 404 would put an error on the panel.
+- The picture can change, or the server restart, between the two requests. Whatever name the right kit asks for, it gets the current picture, as a 404 would put an error on the panel.
 
 ## State
 
-In memory: the last few pictures by name, the values shown, the power guess and recent voltages. A restart costs one redraw, and in `auto` a spell at the battery interval, so there is no database. The config, the token file and the kit's key file are written once and only read afterwards; the server makes the key on its first run.
+In memory: the current picture and its name, the values shown, the power guess and recent voltages. A restart costs one redraw, and in `auto` a spell at the battery interval, so there is no database. The config, the token file and the kit's key file are written once and only read afterwards; the server makes the key on its first run.
 
 ## When things fail
 
@@ -147,8 +149,9 @@ In memory: the last few pictures by name, the values shown, the power guess and 
 | No devices in the config | a line saying so, where the tiles go |
 | HA unreachable | the last picture, with its old time; after an hour, one more with "No updates since" that time, white on black |
 | Only history or the forecast fails, or the user may not read it | the rest as usual; the 24-hour line goes after an hour, and past forecasts drop off |
-| HA refuses the token | the same; the server logs it once and waits 15 minutes between tries, so HA does not ban it |
-| HA unreachable since startup | a "waking up" picture |
+| HA refuses the token | the same; the server logs it once and waits 15 minutes between tries, so HA does not ban it. It reads a new token when it is started again |
+| HA unreachable, or the token refused, since startup | a line saying so, and no date or time, as HA's time zone isn't known |
+| The kit isn't the one in the config | an error from the firmware; a new kit shows what to configure. The log says so |
 | Drawing fails | the last picture, and an error in the log |
 | Server down | the last picture for about an hour, then the firmware's error screen; pressing the button shows the error at once. The kit retries every 5 minutes |
 | Kit has an old key | as server down, until the kit is reset. The log says so |

@@ -10,6 +10,7 @@
 <svg x="230" y="16" width="324" height="320"><image width="324" height="320" href="data:image/svg+xml;base64,{{ scene }}"/></svg>
 
 {{ text(s.title, 24, 48, 40, 224, 600, smallest=24) }}
+{% if not notice %}
 {{ text("{:%A, %B} {}".format(s.today, s.today.day), 776, 32, 24, 300, anchor="end") }}
 {% set clock = "{} {}:{:%M %p}".format("No updates since" if stale else "Updated", updated.hour % 12 or 12, updated) %}
 {% set right = 776 if s.battery_quarters is none else 734 %}
@@ -23,6 +24,7 @@
 {% if s.battery_quarters is not none %}
 <rect x="744" y="42" width="27" height="14" rx="3" fill="none" stroke="#000" stroke-width="2"/><rect x="772" y="46" width="4" height="6"/>
 <rect x="747" y="45" width="{{ 21 * s.battery_quarters / 4 }}" height="8"/>
+{% endif %}
 {% endif %}
 
 {{ text("Inside", 24, 104, 24, 120) }}
@@ -57,7 +59,7 @@
 
 {% set width = (748 - 12 * (s.tiles | length - 1)) / (s.tiles | length or 1) %}
 {% if not s.tiles %}
-{{ text("No devices set up yet", 400, 416, 24, 740, anchor="middle") }}
+{{ text(notice or "No devices set up yet", 400, 416, 24, 740, anchor="middle") }}
 {% endif %}
 {% for tile in s.tiles %}
 {% set ink, paper = ("#fff", "#000") if tile.on else ("#000", "#fff") %}

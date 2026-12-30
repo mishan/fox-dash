@@ -17,6 +17,16 @@ co2 = ["sensor.room_co2", { entity = "sensor.room_eco2", estimated = true }]
 temperature = ["sensor.garden_temperature"]   # without one, the weather's own
 weather = "weather.home"
 
+[server]
+port = 8080
+
+[kit]
+# Leave this out at first: the kit's screen will show what to put here.
+# mac = "AA:BB:CC:DD:EE:FF"
+power = "auto"           # or "plugged" or "battery", as auto is only a guess
+plugged_seconds = 30     # how often the kit asks for a picture; 15 or more
+battery_seconds = 900
+
 # Up to five, with names of about 12 letters. Icons: lamp, string, fan, blinds, window,
 # computer, plug.
 [[tile]]
