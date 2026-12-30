@@ -12,7 +12,7 @@ requires-python = ">=3.13"
 fox-dash = "fox_dash.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.11,<0.14"]
+requires = ["uv_build>=0.11,<0.15"]
 build-backend = "uv_build"
 
 [tool.ruff]
