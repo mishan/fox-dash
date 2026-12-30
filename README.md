@@ -24,6 +24,26 @@ It only reads: [the design](docs/DESIGN.md#security) lists every request it can 
 
 Only use it on a home network you trust: the kit and the server talk without encryption.
 
+## Keeping it running
+
+On Linux with systemd, as your own user, not root:
+
+```sh
+uv tool install .
+mkdir -p ~/.config/fox-dash ~/.config/systemd/user
+cp -r config.toml secrets ~/.config/fox-dash/    # and art, if you have drawings of your own
+chmod -R go= ~/.config/fox-dash                 # the token is in there
+cp fox-dash.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now fox-dash
+loginctl enable-linger                           # so that it runs while you're logged out
+```
+
+- It now reads the copy in `~/.config/fox-dash`. After changing that, `systemctl --user restart fox-dash`.
+- `journalctl --user -u fox-dash` shows its log, with any mistake in the config.
+- To update, `git pull`, `uv tool install --reinstall .`, and restart it.
+- The kit has to reach the server's port, 8080 unless you changed it, so let it through a firewall.
+
 ## Working on it
 
 You need uv and make.
