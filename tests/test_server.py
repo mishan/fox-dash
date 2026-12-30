@@ -10,6 +10,7 @@ import aiohttp
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer, unused_port
+from yarl import URL
 
 from fox_dash import panel as panel_module
 from fox_dash import server as server_module
@@ -48,7 +49,7 @@ class Setup:
             return await response.json()
 
     async def image(self, name: str) -> bytes:
-        async with self.client.get(f"/image/{name}", headers=self.headers()) as response:
+        async with self.client.get(f"/image/{self.server._proof(name)}/{name}") as response:
             assert (response.status, response.content_type) == (200, "image/png")
             return await response.read()
 
@@ -78,6 +79,29 @@ async def setup(
     assert key not in logged
 
 
+async def test_kit_with_firmware_1_5_is_set_up_and_given_the_picture(setup: Setup) -> None:
+    async def get(path: str, headers: dict[str, str]) -> Any:
+        async with setup.client.get(path, headers=headers) as response:
+            assert response.status == 200
+            return await response.json()
+
+    kit = {"ID": MAC, "FW-Version": "1.5.12"}
+    key = (await get("/api/setup/", kit))["api_key"]
+    kit |= {"Access-Token": key, "Refresh-Rate": "900", "Battery-Voltage": "4.10"}
+    first = await get("/api/display", kit)
+    # It sends nothing with this one.
+    async with setup.client.get(URL(first["image_url"]).path) as response:
+        assert await response.read() == setup.panel.picture
+    again = await get("/api/display", kit | {"Refresh-Rate": str(first["refresh_rate"])})
+    assert again["filename"] == first["filename"]
+
+
+async def test_picture_needs_the_address_it_was_given_at(setup: Setup) -> None:
+    url = URL((await setup.display())["image_url"])
+    async with setup.client.get(url.with_name("other").path) as response:
+        assert response.status == 403
+
+
 async def test_kit_is_set_up_and_given_the_picture(setup: Setup) -> None:
     async with setup.client.get("/api/setup", headers={"ID": MAC}) as response:
         answer = await response.json()
@@ -98,12 +122,10 @@ async def test_kit_is_set_up_and_given_the_picture(setup: Setup) -> None:
     "headers",
     [{"ID": "AA:BB:CC:DD:EE:00"}, {"ID": ""}, {"Access-Token": "old"}, {"Access-Token": "\xff"}],
 )
-@pytest.mark.parametrize("path", ["/image/any", "/api/log"])
 async def test_anyone_else_is_told_nothing(
-    setup: Setup, caplog: pytest.LogCaptureFixture, path: str, headers: dict[str, str]
+    setup: Setup, caplog: pytest.LogCaptureFixture, headers: dict[str, str]
 ) -> None:
-    method = "POST" if path == "/api/log" else "GET"
-    async with setup.client.request(method, path, headers=setup.headers() | headers) as response:
+    async with setup.client.post("/api/log", headers=setup.headers() | headers) as response:
         assert response.status in (401, 403)
         assert setup.panel.name not in await response.text()
     if "ID" in headers:
@@ -113,16 +135,25 @@ async def test_anyone_else_is_told_nothing(
         )
 
 
-@pytest.mark.parametrize("token", ["old", "\xff", ""])
+@pytest.mark.parametrize("token", ["old", "\xff"])
 async def test_kit_with_another_key_is_told_only_to_reset(setup: Setup, token: str) -> None:
     assert await setup.display(Access_Token=token) == {"status": 0, "reset_firmware": True}
 
 
-@pytest.mark.parametrize("mac", ["AA:BB:CC:DD:EE:00", ""])
-async def test_stranger_is_not_told_to_reset(setup: Setup, mac: str) -> None:
-    headers = setup.headers() | {"ID": mac, "Access-Token": "old"}
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"ID": "AA:BB:CC:DD:EE:00", "Access-Token": "old"},
+        {"ID": "", "Access-Token": "old"},
+        {"Access-Token": ""},
+    ],
+)
+async def test_stranger_or_kit_without_a_key_is_not_told_to_reset(
+    setup: Setup, headers: dict[str, str]
+) -> None:
+    headers = setup.headers() | headers
     async with setup.client.get("/api/display", headers=headers) as response:
-        assert response.status == 403
+        assert response.status in (401, 403)
 
 
 async def test_unknown_kit_gets_its_address_back_but_no_key(setup: Setup) -> None:
@@ -288,7 +319,10 @@ async def test_command_serves_the_kit(config_file: Path) -> None:
         ):
             key = (await response.json())["api_key"]
             headers = {"ID": MAC, "Access-Token": key}
-            async with session.get(f"http://127.0.0.1:{port}/image/any", headers=headers) as image:
+            display = f"http://127.0.0.1:{port}/api/display"
+            async with session.get(display, headers=headers) as response:
+                url = (await response.json())["image_url"]
+            async with session.get(url) as image:
                 assert has_black_scene(await image.read())
     finally:
         process.terminate()
