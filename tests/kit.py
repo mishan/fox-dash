@@ -50,6 +50,10 @@ class Kit:
         await self.wait(state="running")
         await self.asleep()
 
+    async def wake_into_portal(self) -> None:
+        await self._post("/wake")
+        await self.wait(portal=True)
+
     async def press(self) -> None:
         await self._post("/press", {"ms": 200})
         await self.wait(state="running")

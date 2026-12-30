@@ -98,7 +98,7 @@ async def test_kit_is_set_up_and_given_the_picture(setup: Setup) -> None:
     "headers",
     [{"ID": "AA:BB:CC:DD:EE:00"}, {"ID": ""}, {"Access-Token": "old"}, {"Access-Token": "\xff"}],
 )
-@pytest.mark.parametrize("path", ["/api/display", "/image/any", "/api/log"])
+@pytest.mark.parametrize("path", ["/image/any", "/api/log"])
 async def test_anyone_else_is_told_nothing(
     setup: Setup, caplog: pytest.LogCaptureFixture, path: str, headers: dict[str, str]
 ) -> None:
@@ -111,6 +111,18 @@ async def test_anyone_else_is_told_nothing(
             "isn't kit.mac" in r.getMessage() and r.levelno == logging.WARNING
             for r in caplog.records
         )
+
+
+@pytest.mark.parametrize("token", ["old", "\xff", ""])
+async def test_kit_with_another_key_is_told_only_to_reset(setup: Setup, token: str) -> None:
+    assert await setup.display(Access_Token=token) == {"status": 0, "reset_firmware": True}
+
+
+@pytest.mark.parametrize("mac", ["AA:BB:CC:DD:EE:00", ""])
+async def test_stranger_is_not_told_to_reset(setup: Setup, mac: str) -> None:
+    headers = setup.headers() | {"ID": mac, "Access-Token": "old"}
+    async with setup.client.get("/api/display", headers=headers) as response:
+        assert response.status == 403
 
 
 async def test_unknown_kit_gets_its_address_back_but_no_key(setup: Setup) -> None:

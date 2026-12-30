@@ -38,6 +38,7 @@ class Home:
     def __init__(self) -> None:
         self.room = MadeUpRoom()
         self.kit: dict[str, Any] = {"mac": MAC, "power": "plugged"}
+        self.key = "k" * 32
         self.requests: list[str] = []
         self.port: int | None = None
         self.redraw_after_display = False
@@ -46,7 +47,7 @@ class Home:
         ha: dict[str, Any] = {"url": "http://ha.example", "token_file": "token"}
         config = Config.model_validate({"title": "", "home_assistant": ha, "kit": self.kit})
         self.panel = Panel("", Art(Path(), ArtConfig()).scene)
-        self.server = Server(config, "k" * 32, self.room, self.panel)
+        self.server = Server(config, self.key, self.room, self.panel)
         app = self.server.app()
 
         @web.middleware
@@ -158,3 +159,13 @@ async def test_unknown_kit_says_what_to_configure(home: Home, tmp_path: Path) ->
         await restart()
         await kit.press()
         assert await home.is_shown_on(kit)
+
+
+async def test_kit_with_an_old_key_starts_afresh(home: Home, kit: Kit) -> None:
+    await home.stop()
+    home.key = "n" * 32
+    await home.start()
+    await kit.wake_into_portal()
+    await kit.set_up(f"http://{HOST}:{home.port}")
+    assert home.requests == ["display", "setup", "display", "fox"]
+    assert await home.is_shown_on(kit)
