@@ -33,6 +33,7 @@ CONDITIONS: dict[str, tuple[Weather, str]] = {
     "lightning": ("storm", "Storms"),
     "lightning-rainy": ("storm", "Storms"),
     "partlycloudy": ("partly", "Partly cloudy"),
+    "partlycloudy-night": ("partly-night", "Partly cloudy"),
     "pouring": ("rain", "Rain"),
     "rainy": ("rain", "Rain"),
     "snowy": ("snow", "Snow"),
@@ -41,6 +42,9 @@ CONDITIONS: dict[str, tuple[Weather, str]] = {
     "windy": ("wind", "Windy"),
     "windy-variant": ("wind", "Windy"),
 }
+# Home Assistant has a word of its own only for a clear night.
+AT_NIGHT = {"partlycloudy": "partlycloudy-night", "sunny": "clear-night"}
+SUN = "sun.sun"
 WET = {"Hail", "Rain", "Sleet", "Snow", "Storms"}
 OPENINGS = ("door", "garage_door", "opening", "window")
 
@@ -145,12 +149,30 @@ def weather_text(condition: str, hours: Iterable[Hour], now: datetime) -> str:
     return f"{CONDITIONS[wet.condition][1]} at {clock(wet.time)}" if wet else words
 
 
-def upcoming(hours: Iterable[Hour], now: datetime) -> tuple[Forecast, ...]:
+def is_night(time: datetime, sun: Any) -> bool:
+    """By the next sunrise and sunset, which are close enough to any other day's."""
+    rising = _time(_get(sun, "attributes", "next_rising"), UTC)
+    setting = _time(_get(sun, "attributes", "next_setting"), UTC)
+    if not rising or not setting:
+        return False
+    day = timedelta(days=1)
+    return (time - rising) % day >= (setting - rising) % day
+
+
+def as_seen(condition: str, time: datetime, sun: Any) -> str:
+    return AT_NIGHT.get(condition, condition) if is_night(time, sun) else condition
+
+
+def upcoming(hours: Iterable[Hour], now: datetime, sun: Any) -> tuple[Forecast, ...]:
     later = dropwhile(lambda h: h.time < now + timedelta(hours=1), hours)
     by_hour = groupby(later, key=lambda h: (h.time.date(), h.time.hour))
     picked = [next(rows) for (_, hour), rows in by_hour if hour % FORECAST_EVERY_HOURS == 0]
     return tuple(
-        Forecast(clock(h.time), CONDITIONS[h.condition][0], settle(None, h.temperature, 0))
+        Forecast(
+            clock(h.time),
+            CONDITIONS[as_seen(h.condition, h.time, sun)][0],
+            settle(None, h.temperature, 0),
+        )
         for h in picked[:3]
     )
 
@@ -225,11 +247,11 @@ class Source:
             *room.humidity,
             *(source.entity for source in room.co2),
             *outside.temperature,
-            *([outside.weather] if outside.weather else []),
+            *([outside.weather, SUN] if outside.weather else []),
             *(tile.entity for tile in self._config.tiles),
         }
         states = dict(zip(wanted, await self._states(wanted), strict=True))
-        self._report_missing({entity for entity, state in states.items() if state is None})
+        self._report_missing({entity for entity, state in states.items() if state is None} - {SUN})
 
         def value(entity: str, low: float, high: float) -> float | None:
             return number(_get(states[entity], "state"), low, high)
@@ -253,7 +275,10 @@ class Source:
             step=50,
         )
         weather = states[outside.weather] if outside.weather else None
+        sun = states.get(SUN)
         now_condition = condition(_get(weather, "state"))
+        if now_condition:
+            now_condition = as_seen(now_condition, now, sun)
         outdoors = first(outside.temperature, -99, 199)
         if outdoors is None:
             outdoors = temperature(_get(weather, "attributes", "temperature"))
@@ -269,7 +294,7 @@ class Source:
             weather_text=weather_text(now_condition, self._hours.value, now)
             if now_condition
             else "",
-            forecast=upcoming(self._hours.value, now),
+            forecast=upcoming(self._hours.value, now, sun),
             tiles=tuple(tile(t, states[t.entity]) for t in self._config.tiles),
         )
         return self._shown

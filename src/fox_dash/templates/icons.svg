@@ -7,6 +7,7 @@
 <g id="weather-sun"><circle r="9"/><path d="M0 -16 v-6 M0 16 v6 M-16 0 h-6 M16 0 h6 M-11.5 -11.5 l-4 -4 M11.5 11.5 l4 4 M-11.5 11.5 l-4 4 M11.5 -11.5 l4 -4"/></g>
 <path id="weather-moon" d="M9 -20 a19.5 19.5 0 1 0 9 30 a16.5 16.5 0 0 1 -9 -30 z"/>
 <g id="weather-partly"><path d="M-14 -7 a9 9 0 0 1 15 -8 M-8 -24 v-4 M-20 -19 l-3 -3 M-22 -8 h-4 M5 -20 l3 -3" stroke-width="3"/><use href="#cloud" transform="translate(3 6) scale(.85)"/></g>
+<g id="weather-partly-night"><path d="M-22 -9 a10.5 10.5 0 0 1 8 -17 a10 10 0 0 0 11 9" stroke-width="3"/><use href="#cloud" transform="translate(3 6) scale(.85)"/></g>
 <path id="weather-fog" d="M-20 -14 h32 M-12 -5 h34 M-22 4 h34 M-14 13 h32"/>
 <path id="weather-wind" d="M-22 -5 H8 a7 7 0 1 0 -7 -7 M-22 4 H17 a7 7 0 1 1 -7 7 M-22 13 H-2"/>
 <path id="weather-unknown" d="M-7 -9 a7.5 7.5 0 1 1 10 7 q-3 1.5 -3 6 M0 14 v.1"/>

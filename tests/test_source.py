@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import pytest
@@ -289,6 +290,43 @@ def test_tile_state(
 ) -> None:
     config = TileConfig(entity=entity, name="A", icon="plug")
     assert tile(config, {"state": state, "attributes": attributes}) == Tile("A", text, "plug", on)
+
+
+@pytest.mark.parametrize("read_at", [2, 12, 20])
+@pytest.mark.parametrize(
+    ("condition", "by_day", "by_night"),
+    [
+        ("partlycloudy", "partly", "partly-night"),
+        ("sunny", "sun", "moon"),
+        ("rainy", "rain", "rain"),
+    ],
+)
+async def test_weather_has_the_moon_at_night(
+    source: Source,
+    fake_ha: FakeHomeAssistant,
+    read_at: int,
+    condition: str,
+    by_day: str,
+    by_night: str,
+) -> None:
+    now = datetime(2026, 12, 29, read_at, 5, tzinfo=ZoneInfo("America/Los_Angeles"))
+
+    def following(hour: int) -> str:
+        time = now.replace(hour=hour, minute=30)
+        return (time if time > now else time + timedelta(days=1)).astimezone(UTC).isoformat()
+
+    sun = {"next_rising": following(7), "next_setting": following(17)}
+    fake_ha.states["sun.sun"] = {"state": "junk", "attributes": sun}
+    fake_ha.states["weather.home"] = {"state": condition}
+    for i, row in enumerate(fake_ha.forecast["service_response"]["weather.home"]["forecast"]):
+        row["condition"] = condition
+        row["datetime"] = (now.replace(minute=0) + timedelta(hours=i)).isoformat()
+    snapshot = await source.read(now)
+    light = {"8 AM": by_day, "Noon": by_day, "4 PM": by_day}
+    assert snapshot.weather == (by_day if read_at == 12 else by_night)
+    assert len(snapshot.forecast) == 3
+    for hour in snapshot.forecast:
+        assert hour.weather == light.get(hour.label, by_night)
 
 
 @pytest.mark.parametrize(
