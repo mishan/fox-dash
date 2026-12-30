@@ -1,4 +1,4 @@
-.PHONY: check fast format hooks
+.PHONY: check fast format hooks simulator
 
 # What CI runs
 check: fast
@@ -15,3 +15,7 @@ format:
 
 hooks:
 	git config core.hooksPath .githooks
+
+# The kit's own firmware, in TRMNL's simulator (Linux, x86-64)
+simulator:
+	FOX_DASH_SIMULATOR="$$(scripts/fetch-simulator)" uv run --locked pytest -n 4 -m simulator

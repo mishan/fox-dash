@@ -1,6 +1,8 @@
+import re
+import secrets
 import tomllib
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -74,11 +76,36 @@ class TileConfig(_Section):
     icon: TileIcon
 
 
+class ServerConfig(_Section):
+    port: Annotated[int, Field(ge=1, le=65535)] = 8080
+    kit_key_file: Path = Path("secrets/kit-key")
+
+
+def _mac(value: Any) -> Any:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", value
+    ):
+        raise ValueError("should look like AA:BB:CC:DD:EE:FF")
+    return value.upper().replace("-", ":")
+
+
+class Kit(_Section):
+    mac: Annotated[str, BeforeValidator(_mac)] | None = None
+    power: Literal["auto", "plugged", "battery"] = "auto"
+    # The firmware has no lower limit of its own.
+    plugged_seconds: Annotated[int, Field(ge=15, le=86400)] = 30
+    battery_seconds: Annotated[int, Field(ge=15, le=86400)] = 900
+    plugged_above_volts: float = 4.15
+    battery_below_volts: float = 4.0
+
+
 class Config(_Section):
     title: str
     home_assistant: HomeAssistantConfig
     room: Room = Room()
     outside: Outside = Outside()
+    server: ServerConfig = ServerConfig()
+    kit: Kit = Kit()
     tiles: Annotated[tuple[TileConfig, ...], Field(alias="tile", max_length=5)] = ()
 
 
@@ -99,3 +126,23 @@ def load(path: Path) -> tuple[Config, SecretStr]:
     if not token or not token.isascii() or not token.isprintable():
         raise ConfigError(f"{config.home_assistant.token_file} doesn't hold a token")
     return config, SecretStr(token)
+
+
+def kit_key(path: Path) -> str:
+    """The key the kit is given at setup, made on the first run."""
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with path.open("x") as file:
+            path.chmod(0o600)
+            file.write(secrets.token_hex(16))
+    except FileExistsError:
+        pass
+    except OSError as e:
+        raise ConfigError(f"can't make {path}: {e.strerror}") from None
+    try:
+        key = path.read_text().strip()
+    except OSError as e:
+        raise ConfigError(f"can't read {path}: {e.strerror}") from None
+    if len(key) < 16 or not key.isalnum():
+        raise ConfigError(f"{path} is damaged; delete it, start again, and set the kit up again")
+    return key

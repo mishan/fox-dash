@@ -57,7 +57,7 @@
 
 {% set width = (748 - 12 * (s.tiles | length - 1)) / (s.tiles | length or 1) %}
 {% if not s.tiles %}
-{{ text("No devices set up yet", 400, 416, 24, 740, anchor="middle") }}
+{{ text(notice, 400, 416, 24, 740, anchor="middle") }}
 {% endif %}
 {% for tile in s.tiles %}
 {% set ink, paper = ("#fff", "#000") if tile.on else ("#000", "#fff") %}

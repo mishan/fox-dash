@@ -121,9 +121,11 @@ The firmware has no lower limit, so the config refuses less than 15 seconds. The
 
 The gap between the reading and the value shown keeps one that hovers at a boundary from redrawing the panel each time.
 
-Every picture gets a new name, `fox-dash-panel-` and 12 random hex digits: the firmware skips a name it is showing, and it cleans up old pictures by the first 13 characters. The same picture is also given a new name when the kit woke for any reason but its timer, or had an error since the last picture. Its screen is covered then, and redrawing a stored picture may reset this kit (trmnl-firmware pull request 975).
+Every picture gets a new name, `fox-dash-panel-` and 12 random hex digits: the firmware skips a name it is showing, and it cleans up old pictures by the first 13 characters. The same picture is also given a new name when the kit woke for any reason but its timer, or had an error since the last picture. Its screen is covered then, and redrawing a stored picture may reset this kit (trmnl-firmware pull request 975). That answer also asks for a full refresh (`maximum_compatibility`), as a light one leaves the loading screen showing through.
 
 ## Talking to the kit
+
+The kit is told its MAC address on its own screen, so the config can leave it out until then.
 
 | Request | Answer | Trap |
 |---|---|---|

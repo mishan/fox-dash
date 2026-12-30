@@ -45,6 +45,8 @@ ignore_missing_imports = true
 strict = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
+addopts = ["-m", "not simulator"]
+markers = ["simulator: runs the kit's firmware (make simulator)"]
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
 
