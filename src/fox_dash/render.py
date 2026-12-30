@@ -12,6 +12,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from PIL import Image, ImageFont
 from resvg_py import svg_to_bytes
 
+from fox_dash.art import Scene
 from fox_dash.snapshot import Snapshot
 
 WIDTH, HEIGHT = 800, 480
@@ -84,14 +85,10 @@ _templates = Environment(
 )
 
 
-def scene(name: str) -> str:
-    return (files("fox_dash") / "art" / "fox" / f"{name}.svg").read_text()
-
-
 def render(
     snapshot: Snapshot,
     updated: time,
-    scene_svg: str,
+    scene: Scene,
     *,
     stale: bool = False,
     notice: str | None = None,
@@ -100,11 +97,12 @@ def render(
     A notice says why there is nothing to show yet, in place of the date and the tiles."""
     svg = _templates.get_template("dashboard.svg.j2").render(
         s=snapshot,
+        scene=base64.b64encode(scene.svg.encode()).decode(),
+        scene_title=scene.title,
         updated=updated,
         stale=stale,
         notice=notice,
         text_width=text_width,
-        scene=base64.b64encode(scene_svg.encode()).decode(),
         fit=fit,
         points=chart_points(snapshot.history),
     )

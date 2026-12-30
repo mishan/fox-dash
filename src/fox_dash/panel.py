@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
+from fox_dash.art import Scene
 from fox_dash.render import render
 from fox_dash.snapshot import Snapshot
 
@@ -28,7 +29,7 @@ def _seconds(since: datetime, now: datetime) -> float:
 class Panel:
     """Times are in the zone they are shown in."""
 
-    def __init__(self, title: str, scene: Callable[[date], str]) -> None:
+    def __init__(self, title: str, scene: Callable[[date | None], Scene]) -> None:
         self.battery_quarters: int | None = None
         self.name = ""
         self.picture = b""
@@ -66,7 +67,7 @@ class Panel:
             self._draw(_Drawn(snapshot, last, stale=True))
 
     def _draw(self, new: _Drawn) -> None:
-        scene = self._scene(new.snapshot.today)
+        scene = self._scene(None if new.notice else new.snapshot.today)
         self.picture = render(
             new.snapshot, new.at.time(), scene, stale=new.stale, notice=new.notice
         )

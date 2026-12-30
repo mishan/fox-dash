@@ -9,7 +9,7 @@
 {# An image keeps the scene's styles and ids to itself; the nested viewport clips it. #}
 <svg x="230" y="16" width="324" height="320"><image width="324" height="320" href="data:image/svg+xml;base64,{{ scene }}"/></svg>
 
-{{ text(s.title, 24, 48, 40, 224, 600, smallest=24) }}
+{{ text(scene_title or s.title, 24, 48, 40, 320 if scene_title else 224, 600, smallest=24) }}
 {% if not notice %}
 {{ text("{:%A, %B} {}".format(s.today, s.today.day), 776, 32, 24, 300, anchor="end") }}
 {% set clock = "{} {}:{:%M %p}".format("No updates since" if stale else "Updated", updated.hour % 12 or 12, updated) %}

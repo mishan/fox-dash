@@ -13,13 +13,13 @@ from aiohttp.test_utils import TestClient, TestServer, unused_port
 
 from fox_dash import panel as panel_module
 from fox_dash import server as server_module
-from fox_dash.config import ConfigError, kit_key, load
+from fox_dash.art import Art
+from fox_dash.config import ArtConfig, ConfigError, kit_key, load
 from fox_dash.ha import HomeAssistant
 from fox_dash.panel import Panel
-from fox_dash.render import scene
 from fox_dash.server import Server
 from fox_dash.source import Source
-from tests.conftest import NOW, TOKEN, FakeHomeAssistant
+from tests.conftest import NOW, TOKEN, FakeHomeAssistant, add_black_scene, has_black_scene
 
 MAC = "AA:BB:CC:DD:EE:FF"
 KIT_CONFIG = f'\n[kit]\nmac = "{MAC.lower()}"\npower = "plugged"\n'
@@ -64,7 +64,7 @@ async def setup(
     key = kit_key(config_file.with_name("kit-key"))
     async with aiohttp.ClientSession() as session:
         source = Source(config, HomeAssistant(session, str(config.home_assistant.url), token))
-        panel = Panel(config.title, lambda _: scene("plain"))
+        panel = Panel(config.title, Art(Path(), ArtConfig()).scene)
         server = Server(config, key, source, panel)
         async with TestClient(TestServer(server.app())) as client:
             yield Setup(server, panel, client, key)
@@ -262,6 +262,7 @@ async def test_kit_log(
 async def test_command_serves_the_kit(config_file: Path) -> None:
     port = unused_port()
     config_file.write_text(config_file.read_text() + KIT_CONFIG + f"\n[server]\nport = {port}\n")
+    add_black_scene(config_file, "01-01", "12-31")
     command = Path(sys.executable).with_name("fox-dash")
     process = await asyncio.create_subprocess_exec(command, "serve", config_file, stderr=-1)
     try:
@@ -274,6 +275,9 @@ async def test_command_serves_the_kit(config_file: Path) -> None:
             session.get(f"http://127.0.0.1:{port}/api/setup", headers={"ID": MAC}) as response,
         ):
             key = (await response.json())["api_key"]
+            headers = {"ID": MAC, "Access-Token": key}
+            async with session.get(f"http://127.0.0.1:{port}/image/any", headers=headers) as image:
+                assert has_black_scene(await image.read())
     finally:
         process.terminate()
         await process.wait()

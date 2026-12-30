@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -7,13 +7,14 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from fox_dash import demo
+from fox_dash.art import Scene
 from fox_dash.cadence import Cadence, quarters
 from fox_dash.config import Kit
 from fox_dash.panel import Panel
 from fox_dash.snapshot import Snapshot
 from tests.conftest import NOW
 
-NO_SCENE = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+NO_SCENE = Scene('<svg xmlns="http://www.w3.org/2000/svg"/>')
 
 steps = st.lists(
     st.tuples(
@@ -114,8 +115,15 @@ def test_ages_are_right_when_the_clocks_change() -> None:
 
 
 def test_waiting_picture_gives_way_to_an_empty_room() -> None:
-    panel = Panel("", lambda _: NO_SCENE)
+    days: list[date | None] = []
+
+    def scene(day: date | None) -> Scene:
+        days.append(day)
+        return NO_SCENE
+
+    panel = Panel("", scene)
     panel.unanswered("Waiting for Home Assistant", NOW)
     waiting = panel.picture
     panel.answered(Snapshot("", NOW.date()), NOW)
     assert panel.picture != waiting
+    assert days == [None, NOW.date()]
