@@ -2,20 +2,19 @@
 <path id="cloud" d="M-20 12 a11 11 0 0 1 1 -22 a16 16 0 0 1 30 -3 a12.5 12.5 0 0 1 8 25 z"/>
 <g id="weather-cloud"><use href="#cloud"/></g>
 <g id="weather-rain"><use href="#cloud" y="-5"/><path d="M-12 15 l-3 8 M1 15 l-3 8 M14 15 l-3 8"/></g>
-<g id="weather-snow"><use href="#cloud" y="-5"/><path d="M-13 16 v.1 M0 16 v.1 M13 16 v.1 M-7 23 v.1 M7 23 v.1" stroke-width="5"/></g>
-<g id="weather-storm"><use href="#cloud" y="-5"/><path d="M3 11 l-6 8 h7 l-6 8" stroke-width="3"/></g>
+<g id="weather-snow"><use href="#cloud" y="-5"/><path d="M-13 17 v.1 M0 22 v.1 M13 17 v.1" stroke-width="8"/></g>
+<g id="weather-storm"><use href="#cloud" y="-5"/><path d="M4 9 l-9 10 h10 l-8 10" stroke-width="4.5"/></g>
 <g id="weather-sun"><circle r="9"/><path d="M0 -16 v-6 M0 16 v6 M-16 0 h-6 M16 0 h6 M-11.5 -11.5 l-4 -4 M11.5 11.5 l4 4 M-11.5 11.5 l-4 4 M11.5 -11.5 l4 -4"/></g>
 <path id="weather-moon" d="M9 -20 a19.5 19.5 0 1 0 9 30 a16.5 16.5 0 0 1 -9 -30 z"/>
 <g id="weather-partly"><path d="M-14 -7 a9 9 0 0 1 15 -8 M-8 -24 v-4 M-20 -19 l-3 -3 M-22 -8 h-4 M5 -20 l3 -3" stroke-width="3"/><use href="#cloud" transform="translate(3 6) scale(.85)"/></g>
 <path id="weather-fog" d="M-20 -14 h32 M-12 -5 h34 M-22 4 h34 M-14 13 h32"/>
 <path id="weather-wind" d="M-22 -5 H8 a7 7 0 1 0 -7 -7 M-22 4 H17 a7 7 0 1 1 -7 7 M-22 13 H-2"/>
 <path id="weather-unknown" d="M-7 -9 a7.5 7.5 0 1 1 10 7 q-3 1.5 -3 6 M0 14 v.1"/>
-<path id="tile-lamp" stroke-width="4" d="M-9 -16 h18 l9 19 h-36 z M0 3 v15 M-9 18 h18"/>
+<path id="tile-lamp" d="M-9 -16 h18 l9 19 h-36 z M0 3 v15 M-9 18 h18"/>
 <g id="tile-string"><path d="M-22 -12 Q0 4 22 -12"/><circle cx="-13" cy="2" r="4"/><circle cy="6" r="4"/><circle cx="13" cy="2" r="4"/></g>
 <path id="tile-fan" d="M0 0 C-14 -8 -8 -20 2 -18 C10 -16 6 -6 0 0 C8 -14 20 -8 18 2 C16 10 6 6 0 0 C14 8 8 20 -2 18 C-10 16 -6 6 0 0 C-8 14 -20 8 -18 -2 C-16 -10 -6 -6 0 0"/>
 <path id="tile-blinds" d="M-18 -16 h36 M-15 -8 h30 M-15 0 h30 M-15 8 h30 M8 8 v11"/>
 <path id="tile-window" d="M-16 -17 h32 v34 h-32 z M0 -17 v34 M-16 0 h32"/>
-<path id="tile-volcano" d="M-20 18 L-7 -4 h14 L20 18 z M-7 -4 q3.5 6 7 0 q3.5 6 7 0 M-4 -11 q-4 -4 0 -8 M5 -11 q-4 -4 0 -8"/>
 <path id="tile-computer" d="M-18 -15 h36 v24 h-36 z M0 9 v9 M-9 18 h18"/>
 <path id="tile-plug" d="M-11 -7 h22 v6 a11 11 0 0 1 -22 0 z M-5 -7 v-9 M5 -7 v-9 M0 10 v9"/>
 </defs>

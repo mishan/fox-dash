@@ -8,6 +8,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Misha Nasledov" }]
 requires-python = ">=3.13"
 dependencies = [
+    "fonttools>=4.69.1",
     "jinja2>=3.1.6",
     "pillow>=13.0.0",
     "resvg-py>=0.6.0",
@@ -32,6 +33,10 @@ extend-select = ["B", "I", "PT", "RUF", "S", "SIM", "UP"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = "fontTools.*"
+ignore_missing_imports = true
 
 [tool.pytest]
 strict = true

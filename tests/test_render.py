@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from PIL import Image, ImageChops
 
 from fox_dash import demo
-from fox_dash.render import _font, fit, render, scene
+from fox_dash.render import chart_points, render, scene
 from fox_dash.snapshot import Co2, Forecast, Snapshot, Tile, TileIcon, Weather
 
 SCENE_BOX = (230, 16, 554, 336)
@@ -73,8 +73,12 @@ def test_every_icon_is_its_own_drawing() -> None:
         assert len({tile(icon, on) for icon in icons}) == len(icons)
 
 
-def test_scene_stays_in_its_box() -> None:
-    flood = '<svg xmlns="http://www.w3.org/2000/svg"><rect x="-999" y="-999" width="9999" height="9999"/></svg>'
+def test_scene_changes_nothing_outside_its_box() -> None:
+    flood = """<?xml version="1.0"?>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="230 16 324 320">
+        <style>text { fill: #fff } path { stroke-width: 9 }</style>
+        <defs><path id="cloud" d="M0 0 h9"/></defs>
+        <rect x="-999" y="-999" width="9999" height="9999"/></svg>"""
     assert changed_area(draw(), draw(scene_svg=flood)) == (*SCENE_BOX[:3], GROUND_LINE)
 
 
@@ -85,13 +89,60 @@ def test_scene_is_drawn_in_black_and_white(name: str) -> None:
     assert after.convert("L").getextrema() == (0, 255)
 
 
-def test_long_tile_text_stays_in_its_tile() -> None:
-    def tiles(text: str) -> Image.Image:
-        return draw(replace(demo.SNAPSHOT, tiles=(Tile(text, text, "plug"), Tile("", "", "plug"))))
+def with_text(field: str, text: str) -> Snapshot:
+    change: dict[str, Any] = {field: text}
+    if field in ("title", "weather_text"):
+        return replace(demo.SNAPSHOT, **change)
+    if field == "forecast":
+        return replace(demo.SNAPSHOT, forecast=(Forecast(text, "sun", 49),))
+    tile = replace(Tile("", "", "plug"), **change)
+    return replace(demo.SNAPSHOT, tiles=(tile, *demo.SNAPSHOT.tiles[1:]))
 
-    left, _, right, _ = changed_area(tiles(""), tiles("W" * 200)) or pytest.fail("nothing drawn")
-    assert left >= 26 + 14
-    assert right <= 26 + 368 - 10
+
+@pytest.mark.parametrize("text", ["W" * 200, "i" * 200, "Ceiling lamp over the desk by the door"])
+@pytest.mark.parametrize(
+    ("field", "left", "right"),
+    [
+        ("title", 24, 248),
+        ("weather_text", 560, 776),
+        ("forecast", 547, 625),
+        ("name", 40, 158),
+        ("state", 40, 158),
+    ],
+)
+def test_long_text_stays_in_its_space(field: str, left: int, right: int, text: str) -> None:
+    area = changed_area(draw(with_text(field, "")), draw(with_text(field, text)))
+    assert area is not None
+    assert left <= area[0] < area[2] <= right
+
+
+def test_large_co2_reading_stays_off_the_fox() -> None:
+    area = changed_area(
+        draw(replace(demo.SNAPSHOT, co2=None)),
+        draw(replace(demo.SNAPSHOT, co2=Co2(40000, estimated=True))),
+    )
+    assert area is not None
+    assert area[2] <= 302
+
+
+def test_characters_the_font_lacks_are_left_out() -> None:
+    fox, plain = (draw(with_text("name", name)) for name in ("\U0001f98a Lamp \u706f", "Lamp"))
+    assert changed_area(fox, plain) is None
+
+
+def test_device_that_is_not_answering_looks_neither_on_nor_off() -> None:
+    on, off, unknown = (
+        draw(replace(demo.SNAPSHOT, tiles=(Tile("Lamp", "--", "lamp", state),))).tobytes()
+        for state in (True, False, None)
+    )
+    assert len({on, off, unknown}) == 3
+
+
+def test_steady_room_draws_a_nearly_level_line() -> None:
+    line = [y for _, y in chart_points((70.0, 70.1, 70.0, 70.1))]
+    assert 0 < max(line) - min(line) < 3
+    swing = [y for _, y in chart_points((60.0, 80.0))]
+    assert swing == [292, 248]
 
 
 words = st.text(max_size=60)
@@ -110,7 +161,9 @@ snapshots = st.builds(
     weather=weathers,
     weather_text=words,
     forecast=st.lists(st.builds(Forecast, words, weathers, degrees), max_size=3).map(tuple),
-    tiles=st.lists(st.builds(Tile, words, words, icons, st.booleans()), max_size=5).map(tuple),
+    tiles=st.lists(st.builds(Tile, words, words, icons, st.none() | st.booleans()), max_size=5).map(
+        tuple
+    ),
     battery_quarters=st.none() | st.integers(0, 4),
 )
 
@@ -121,10 +174,3 @@ def test_any_snapshot_can_be_drawn(snapshot: Snapshot, updated: time) -> None:
     picture = Image.open(io.BytesIO(render(snapshot, updated, NO_SCENE)))
     assert picture.size == (800, 480)
     assert picture.convert("L").getextrema() == (0, 255)
-
-
-@settings(deadline=None)
-@given(words, st.integers(14, 84), st.integers(60, 300))
-def test_fitted_text_is_never_wider_than_its_space(text: str, size: int, width: int) -> None:
-    fitted, new_size = fit(text, size, width)
-    assert _font(new_size, 500).getlength(fitted) <= width

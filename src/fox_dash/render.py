@@ -1,11 +1,13 @@
 """Draws a snapshot as the 1-bit PNG the panel shows."""
 
+import base64
 import io
-import re
+import unicodedata
 from datetime import time
 from functools import cache
 from importlib.resources import files
 
+from fontTools.ttLib import TTFont
 from jinja2 import Environment, PackageLoader, StrictUndefined
 from PIL import Image, ImageFont
 from resvg_py import svg_to_bytes
@@ -13,14 +15,11 @@ from resvg_py import svg_to_bytes
 from fox_dash.snapshot import Snapshot
 
 WIDTH, HEIGHT = 800, 480
-MIN_FONT_SIZE = 14
 BLACK_BELOW = 141  # of 255; keeps thin strokes as heavy as they were drawn
 
 CHART_X = (26, 222)
-CHART_Y = (292, 248)  # the lowest reading, the highest
-
-# Characters XML 1.0 can't hold, escaped or not
-NOT_XML = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+CHART_Y = (292, 248)  # bottom, top
+CHART_MIN_SPAN = 4  # degrees; keeps a steady room from looking like a swing
 
 
 @cache
@@ -31,21 +30,24 @@ def _font_data() -> bytes:
 @cache
 def _font(size: int, weight: int) -> ImageFont.FreeTypeFont:
     font = ImageFont.truetype(io.BytesIO(_font_data()), size)
-    axes = {"Weight": weight}
-    font.set_variation_by_axes(
-        [axes.get(_axis_name(a["name"]), a["default"] or 0) for a in font.get_variation_axes()]
-    )
+    font.set_variation_by_axes([weight, 100])  # weight, width
     return font
 
 
-def _axis_name(name: bytes | str | None) -> str:
-    return name.decode() if isinstance(name, bytes) else name or ""
+@cache
+def _characters() -> frozenset[int]:
+    return frozenset(TTFont(io.BytesIO(_font_data())).getBestCmap())
 
 
-def fit(text: str, size: int, width: int, weight: int = 500) -> tuple[str, int]:
-    """The text and font size that fit the width: smaller first, then cut short."""
-    text = " ".join(NOT_XML.sub("", text).split())
-    while size > MIN_FONT_SIZE and _font(size, weight).getlength(text) > width:
+def fit(text: str, size: int, width: float, weight: int, smallest: int) -> tuple[str, int]:
+    """The text and font size that fit the width: smaller first, then cut short.
+
+    Characters the font lacks are left out, as they would draw as boxes.
+    """
+    words = unicodedata.normalize("NFC", text).split()
+    kept = ("".join(c for c in word if ord(c) in _characters()) for word in words)
+    text = " ".join(word for word in kept if word)
+    while size > smallest and _font(size, weight).getlength(text) > width:
         size -= 1
     if _font(size, weight).getlength(text) <= width:
         return text, size
@@ -57,12 +59,13 @@ def fit(text: str, size: int, width: int, weight: int = 500) -> tuple[str, int]:
 def chart_points(history: tuple[float, ...]) -> list[tuple[float, float]]:
     if len(history) < 2:
         return []
-    low, high = min(history), max(history)
+    middle = (min(history) + max(history)) / 2
+    span = max(max(history) - min(history), CHART_MIN_SPAN)
     (left, right), (bottom, top) = CHART_X, CHART_Y
     return [
         (
             left + (right - left) * i / (len(history) - 1),
-            bottom + (top - bottom) * ((v - low) / (high - low) if high > low else 0.5),
+            bottom + (top - bottom) * ((v - middle) / span + 0.5),
         )
         for i, v in enumerate(history)
     ]
@@ -85,7 +88,7 @@ def render(snapshot: Snapshot, updated: time, scene_svg: str) -> bytes:
     svg = _templates.get_template("dashboard.svg.j2").render(
         s=snapshot,
         updated=updated,
-        scene=scene_svg,
+        scene=base64.b64encode(scene_svg.encode()).decode(),
         fit=fit,
         points=chart_points(snapshot.history),
     )

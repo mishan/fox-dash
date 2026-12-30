@@ -7,7 +7,7 @@ from typing import Literal
 type Weather = Literal[
     "sun", "moon", "partly", "cloud", "rain", "snow", "storm", "fog", "wind", "unknown"
 ]
-type TileIcon = Literal["lamp", "string", "fan", "blinds", "window", "volcano", "computer", "plug"]
+type TileIcon = Literal["lamp", "string", "fan", "blinds", "window", "computer", "plug"]
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class Tile:
     name: str
     state: str
     icon: TileIcon
-    on: bool = False
+    on: bool | None = False  # None when the device isn't answering
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,6 @@ class Snapshot:
     outside: int | None = None
     weather: Weather = "unknown"
     weather_text: str = ""
-    forecast: tuple[Forecast, ...] = ()
+    forecast: tuple[Forecast, ...] = ()  # up to three
     tiles: tuple[Tile, ...] = ()
     battery_quarters: int | None = None
