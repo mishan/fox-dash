@@ -1,0 +1,173 @@
+# Design
+
+A home server that reads Home Assistant (HA), draws a room dashboard with a fox on it, and serves the picture to a TRMNL e-paper kit running TRMNL's own firmware.
+
+## What it supports
+
+| | Version 1 | Not planned until someone needs it |
+|---|---|---|
+| Data | Home Assistant | other sources |
+| Panel | 800x480, black and white | other sizes, gray, color |
+| Kits | one per server | several |
+| Layout | one room: readings, weather, five tiles | a layout editor |
+| Art | packs with a scene per season or holiday | downloading packs |
+| Control | none, status only | buttons, as a later step |
+
+Two things are meant to be extended without touching the code: the **config file** (which entities, names, icons) and **art packs** (a folder of drawings). Everything else is ordinary code behind small interfaces.
+
+## Parts
+
+```mermaid
+flowchart LR
+  HA[Home Assistant] -->|read| S[source: HA] --> N[snapshot] --> R[renderer] --> P[current picture]
+  A[art pack] --> R
+  K[kit] <-->|TRMNL protocol| W[web server] --> P
+  K -.->|battery voltage| C[cadence] -.->|seconds to sleep| W
+```
+
+- **Source** turns HA states into a **snapshot**: plain values already rounded for display. Nothing after it knows about HA.
+- **Renderer** fills an SVG template from the snapshot and a scene, draws it with resvg and thresholds it to a 1-bit PNG.
+- **Web server** answers `/api/setup`, `/api/display`, `/api/log` and the picture itself.
+- **Cadence** decides how long the kit sleeps.
+
+A background loop polls HA every 10 seconds (forecast and history every 10 minutes) and draws only when the snapshot changes. The kit's request never waits on HA, which keeps its radio on for as short a time as possible.
+
+## Config
+
+One TOML file, kept out of git, with an example in the repo. The HA token is in a separate file.
+
+```toml
+title = "Fox Den"
+
+[server]
+port = 8080
+[kit]
+mac = "AA:BB:CC:DD:EE:FF"
+power = "auto"                            # auto (a guess, see Cadence), plugged or battery
+plugged_seconds = 30                      # 15 or more
+battery_seconds = 900
+
+[room]
+temperature = ["sensor.room_temperature"]
+co2 = ["sensor.room_co2", { entity = "sensor.room_eco2", estimated = true }]
+
+[[tile]]
+entity = "light.room"
+name = "Main lights"
+icon = "lamp"
+
+[art]
+pack = "fox"
+```
+
+A reading is a list: the first entity with a usable value wins. An estimated one is marked `~`. A mistake in the config stops the server at startup, with a message naming the key.
+
+## Art packs
+
+A pack is a folder: one SVG per scene, and a `pack.toml` saying when each is shown.
+
+```toml
+default = "plain"
+[[scene]]
+name = "autumn"
+from = "09-22"
+to = "12-20"
+[[scene]]
+name = "halloween"
+from = "10-24"
+to = "10-31"
+```
+
+- When several match, the shortest range wins, so a holiday beats its season. Two equally short ranges that overlap are an error at startup.
+- Ranges may cross New Year. The date is local, in HA's time zone.
+- A scene draws in a fixed box between the inside and outside columns, in pure black and white. It uses a pixel checkerboard for fur, as the panel has no gray.
+- Scenes are trusted files installed by the owner. The server never fetches them.
+
+## Cadence
+
+This kit does not say whether it is on USB, only its battery voltage. With `power = "auto"` the server guesses from that:
+
+- at or above the high mark, or rising over the last several check-ins: plugged in;
+- at or below the low mark, or falling: on battery;
+- otherwise, as it was. It starts as battery.
+
+The guess is experimental until measured on the real kit: a full battery just unplugged looks plugged in for a while. `plugged` and `battery` skip the guess. A kit that does send `USB-Connected` is believed.
+
+The firmware has no lower limit, so the config refuses less than 15 seconds. The real period is the interval plus a few seconds awake.
+
+## When a picture changes
+
+| Shown | Changes when |
+|---|---|
+| Temperatures | the reading is 0.7 degrees or more from the one shown, then to the nearest degree |
+| Humidity | it is 2 points or more from the one shown |
+| CO2 | it is 40 ppm or more from the one shown, then to the nearest 50 |
+| Tiles, weather, date | at once |
+| 24-hour line, high and low, forecast | on their 10-minute read, if they look different |
+| Kit's battery | in quarters |
+| "Updated" | with any of these, and after 15 minutes without one, if HA answered |
+
+The gap between the reading and the value shown keeps one that hovers at a boundary from redrawing the panel each time.
+
+Every picture gets a new name, `fox-dash-panel-` and 12 random hex digits: the firmware skips a name it is showing, and it cleans up old pictures by the first 13 characters. The same picture is also given a new name when the kit woke for any reason but its timer, or had an error since the last picture. Its screen is covered then, and redrawing a stored picture may reset this kit (trmnl-firmware pull request 975).
+
+## Talking to the kit
+
+| Request | Answer | Trap |
+|---|---|---|
+| `GET /api/setup` | `status: 200`, `api_key`, `friendly_id` | without `status: 200` the kit saves nothing |
+| the same, unknown MAC | HTTP 200, `status: 404` and a `message` saying what to configure | the message is dropped if the HTTP status is 404 |
+| `GET /api/display` | `status: 0`, `image_url`, `filename`, `refresh_rate` as a number | `status: 500` wipes the kit's Wi-Fi and key; a missing `refresh_rate` becomes 0 |
+| the picture | `Content-Type: image/png` | any other type is silently not drawn |
+
+- `image_url` is built from the request's `Host` header. The kit sends its key with the picture request only when that address matches the one typed into its portal.
+- The picture can change, or the server restart, between the two requests. An unknown name from the right kit gets the current picture, as a 404 would put an error on the panel.
+
+## State
+
+In memory: the last few pictures by name, the values shown, the power guess and recent voltages. A restart costs one redraw, and in `auto` a spell at the battery interval, so there is no database. The config, the token file and the kit's key file are written once and only read afterwards; the server makes the key on its first run.
+
+## When things fail
+
+| Failure | What the panel shows |
+|---|---|
+| One entity missing or unavailable | `--` in its place |
+| HA unreachable | the last picture, with its old time |
+| HA refuses the token | the same; the server logs it once and waits 15 minutes between tries, so HA does not ban it |
+| HA unreachable since startup | a "waking up" picture |
+| Drawing fails | the last picture, and an error in the log |
+| Server down | the last picture for about an hour, then the firmware's error screen; pressing the button shows the error at once. The kit retries every 5 minutes |
+| Kit has an old key | as server down, until the kit is reset. The log says so |
+
+## Security
+
+- The token belongs to a separate, non-admin HA user. That user could still switch things, so the limit is in this code: one HA client, which can make only the requests on a fixed list. They are states, history, the time zone, and one action that only returns data (`weather.get_forecasts`), which needs a user allowed to control the weather entity.
+- The token is never logged or sent to the kit.
+- The kit talks plain HTTP, and anyone on the network who claims its MAC address can get its key, so this is for a trusted home network only. `/api/log` limits the size of what it accepts.
+
+## Libraries
+
+aiohttp (web server and HA client), pydantic (config), Jinja2 (template), resvg (drawing), Pillow (1-bit PNG). Built here: the snapshot, scene choice, cadence and TRMNL protocol answers.
+
+## Tests
+
+| Principle | Generic check |
+|---|---|
+| It never changes anything in HA | a fake HA records every request, checked after each test; the suite must have used every one on the list |
+| Whatever HA sends, the kit gets a valid answer | generated states, including junk, missing and huge values; good data afterwards must change the picture |
+| A picture name never comes back | random sequences of changes, restarts and wakes, including one between the kit's two requests |
+| Same snapshot, no redraw | random sequences; the checked run must also contain redraws |
+| The token never leaks | searched for in every response and log line, after checking HA received it, with refused and timed-out requests included |
+| Every date has exactly one scene | all 366 days, for each pack; every scene must win at least one |
+| Every scene is drawable | each has black and white inside its box, and leaves the outside as it is without a scene |
+
+Then the real firmware, in TRMNL's simulator: first setup, a new picture, an unchanged one, and a changed interval. Last, the kit itself: voltage plugged and unplugged, resets on redraws (the simulator cannot show those), and how the panel looks.
+
+## Slices
+
+1. Project skeleton and CI, proven red.
+2. Snapshot, layout and renderer, from made-up data.
+3. Config and the HA source. Blocked by 2.
+4. Web server and cadence, with the simulator run. Blocked by 2.
+5. Art packs and the seasonal foxes. Blocked by 2.
+6. Running it for real: service file, install guide, voltage marks. Blocked by 3 and 4.

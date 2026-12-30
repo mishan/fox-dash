@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+.env*
+# Your own settings, token and kit key
+/config.toml
+/secrets/
